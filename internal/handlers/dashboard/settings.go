@@ -92,7 +92,7 @@ var scopedWriteSettingKeys = map[string]bool{
 	"cavemanAutoClarity": true, "cavemanLanguage": true, "cavemanInputMode": true,
 	"cavemanPreserveKeywords": true,
 	"ponytailEnabled":         true, "ponytailLevel": true, "adhdEnabled": true, "adhdLevel": true,
-	"antislopLevel":   true,
+	"antislopLevel": true, "styleProfiles": true,
 	"headroomEnabled": true, "headroomUrl": true, "headroomCodeAware": true,
 	"headroomKompress": true, "headroomTimeoutMs": true,
 	"semanticCacheEnabled": true, "semanticCacheTTL": true, "semanticCacheMaxEntries": true,

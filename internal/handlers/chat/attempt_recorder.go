@@ -21,9 +21,32 @@ type FallbackAttempt struct {
 }
 
 type FallbackAttemptRecorder struct {
-	mu       sync.Mutex
-	attempts []FallbackAttempt
-	cap      int
+	mu           sync.Mutex
+	attempts     []FallbackAttempt
+	cap          int
+	styleProfile string
+}
+
+// SetStyleProfile records the per-lane styleProfiles pattern that matched
+// this request, so the usage row can name it (meta styleProfile). Empty
+// when no profile matched — the historical meta shape.
+func (r *FallbackAttemptRecorder) SetStyleProfile(pattern string) {
+	if r == nil || pattern == "" {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.styleProfile = pattern
+}
+
+// StyleProfile returns the matched styleProfiles pattern, if any.
+func (r *FallbackAttemptRecorder) StyleProfile() string {
+	if r == nil {
+		return ""
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.styleProfile
 }
 
 func NewFallbackAttemptRecorder() *FallbackAttemptRecorder {

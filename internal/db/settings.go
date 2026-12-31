@@ -98,6 +98,18 @@ type CapacityAdapterEntry struct {
 	Models     []string `json:"models"`
 }
 
+// StyleProfile is one per-lane style override (settings key
+// "styleProfiles", keyed by combo pattern). Each field is a level:
+// "" inherits the global style, "off" disables that injector on the lane,
+// any other level enables it at that level (caveman/adhd: lite/full/ultra,
+// antislop: lite/full/ultra). Absent table = global style everywhere,
+// byte-identical to the historical behavior.
+type StyleProfile struct {
+	Caveman  string `json:"caveman,omitempty"`
+	ADHD     string `json:"adhd,omitempty"`
+	Antislop string `json:"antislop,omitempty"`
+}
+
 // SettingsData represents token saver, combo routing, and general settings stored in the settings table.
 type SettingsData struct {
 	RTKEnabled              bool            `json:"rtkEnabled"`
@@ -121,10 +133,15 @@ type SettingsData struct {
 	ADHDEnabled             bool            `json:"adhdEnabled"`
 	ADHDLevel               string          `json:"adhdLevel"`
 	AntislopLevel           string          `json:"antislopLevel,omitempty"`
-	SystemPromptEnabled     bool            `json:"systemPromptEnabled"`
-	SystemPromptPrefix      string          `json:"systemPromptPrefix,omitempty"`
-	SystemPromptSuffix      string          `json:"systemPromptSuffix,omitempty"`
-	HeadroomUrl             string          `json:"headroomUrl"`
+	// StyleProfiles maps a combo pattern to its style override. Matching is
+	// exact first, then the longest "combo-"-prefixed pattern that prefixes
+	// the requested combo name; no regex. Nil (key absent) keeps the global
+	// caveman/adhd/antislop style on every lane.
+	StyleProfiles       map[string]StyleProfile `json:"styleProfiles,omitempty"`
+	SystemPromptEnabled bool                    `json:"systemPromptEnabled"`
+	SystemPromptPrefix  string                  `json:"systemPromptPrefix,omitempty"`
+	SystemPromptSuffix  string                  `json:"systemPromptSuffix,omitempty"`
+	HeadroomUrl         string                  `json:"headroomUrl"`
 	// HeadroomEnabled is the master switch for in-flight compression. It is
 	// separate from HeadroomUrl because the URL has a default the panel fills
 	// in, so "a URL exists" cannot stand in for "the operator turned this on".

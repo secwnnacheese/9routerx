@@ -3,6 +3,7 @@ package shared
 
 import (
 	"os"
+	"strings"
 	"sync"
 
 	"github.com/yanstd888/9routerx/internal/db"
@@ -34,6 +35,7 @@ type TokenSaverConfig struct {
 	adhdEnabled             bool
 	adhdLevel               string
 	antislopLevel           string
+	styleProfiles           map[string]db.StyleProfile
 	systemPromptEnabled     bool
 	systemPromptPrefix      string
 	systemPromptSuffix      string
@@ -228,6 +230,99 @@ func (c *TokenSaverConfig) SetAntislopLevel(lvl string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.antislopLevel = lvl
+}
+
+// ResolvedStyle is the effective caveman/adhd/antislop style for one
+// requested model (a combo name on combo lanes), after the per-lane
+// styleProfiles table is applied over the global style. Matched reports
+// whether a profile applied; Pattern is the table key that matched.
+type ResolvedStyle struct {
+	Matched        bool
+	Pattern        string
+	CavemanEnabled bool
+	CavemanLevel   string
+	ADHDEnabled    bool
+	ADHDLevel      string
+	AntislopLevel  string
+}
+
+// ResolveStyle resolves the style for a requested model. With no
+// styleProfiles table (the default) or no matching entry it returns the
+// global style exactly, so injection stays byte-identical to the
+// historical path. Matching is deterministic and auditable: an exact
+// pattern wins, otherwise the longest pattern that both starts with
+// "combo-" and prefixes the requested name; no regex, and a pattern
+// without the combo- prefix only ever matches exactly. Per field, ""
+// inherits the global style, "off" disables the injector on this lane,
+// and any other level enables it at that level.
+func (c *TokenSaverConfig) ResolveStyle(requestedModel string) ResolvedStyle {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	style := ResolvedStyle{
+		CavemanEnabled: c.cavemanEnabled,
+		CavemanLevel:   c.cavemanLevel,
+		ADHDEnabled:    c.adhdEnabled,
+		ADHDLevel:      c.adhdLevel,
+		AntislopLevel:  c.antislopLevel,
+	}
+	if style.CavemanLevel == "" {
+		style.CavemanLevel = "full"
+	}
+	if style.ADHDLevel == "" {
+		style.ADHDLevel = "full"
+	}
+	if style.AntislopLevel == "" {
+		style.AntislopLevel = "off"
+	}
+	profile, pattern, ok := matchStyleProfile(c.styleProfiles, requestedModel)
+	if !ok {
+		return style
+	}
+	style.Matched = true
+	style.Pattern = pattern
+	style.CavemanEnabled, style.CavemanLevel = applyStyleLevel(profile.Caveman, style.CavemanEnabled, style.CavemanLevel)
+	style.ADHDEnabled, style.ADHDLevel = applyStyleLevel(profile.ADHD, style.ADHDEnabled, style.ADHDLevel)
+	if lvl := normalizeStyleLevel(profile.Antislop); lvl != "" {
+		style.AntislopLevel = lvl
+	}
+	return style
+}
+
+func matchStyleProfile(profiles map[string]db.StyleProfile, requestedModel string) (db.StyleProfile, string, bool) {
+	if len(profiles) == 0 || requestedModel == "" {
+		return db.StyleProfile{}, "", false
+	}
+	if profile, ok := profiles[requestedModel]; ok {
+		return profile, requestedModel, true
+	}
+	best := ""
+	for pattern := range profiles {
+		if !strings.HasPrefix(pattern, "combo-") || !strings.HasPrefix(requestedModel, pattern) {
+			continue
+		}
+		if len(pattern) > len(best) {
+			best = pattern
+		}
+	}
+	if best == "" {
+		return db.StyleProfile{}, "", false
+	}
+	return profiles[best], best, true
+}
+
+func normalizeStyleLevel(level string) string {
+	return strings.ToLower(strings.TrimSpace(level))
+}
+
+func applyStyleLevel(level string, enabled bool, globalLevel string) (bool, string) {
+	switch lvl := normalizeStyleLevel(level); lvl {
+	case "":
+		return enabled, globalLevel
+	case "off":
+		return false, globalLevel
+	default:
+		return true, lvl
+	}
 }
 
 // SystemPromptEnabled reports whether global system prompt injection is on.
@@ -430,8 +525,19 @@ func (c *TokenSaverConfig) UpdateFromSettings(s *db.SettingsData) {
 	if s.ADHDLevel != "" {
 		c.adhdLevel = s.ADHDLevel
 	}
-	if s.AntislopLevel != "" {
-		c.antislopLevel = s.AntislopLevel
+	// Unconditional: "" is a real instruction here (off). Guarding on
+	// non-empty meant deleting antislopLevel from settings left the old
+	// level injecting forever.
+	c.antislopLevel = s.AntislopLevel
+	// Replaced wholesale, nil included: removing the table from settings
+	// must clear the live profiles, not leave a stale copy injecting.
+	if s.StyleProfiles == nil {
+		c.styleProfiles = nil
+	} else {
+		c.styleProfiles = make(map[string]db.StyleProfile, len(s.StyleProfiles))
+		for pattern, profile := range s.StyleProfiles {
+			c.styleProfiles[pattern] = profile
+		}
 	}
 	c.systemPromptEnabled = s.SystemPromptEnabled
 	c.systemPromptPrefix = s.SystemPromptPrefix

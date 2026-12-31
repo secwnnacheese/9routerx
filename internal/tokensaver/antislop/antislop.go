@@ -105,11 +105,13 @@ func initPrompts() {
 }
 
 // GetPrompt returns the generated Anti-slop prompt for the given level.
-// Missing or unrecognized level falls back to "full". "off" returns empty string.
+// "off" and "" return the empty string. An unrecognized level falls back
+// to "lite", never "full": a typo in a level must not silently inject the
+// ~42k-char full core into every request on the lane.
 func GetPrompt(level string) string {
 	initPrompts()
 	switch strings.ToLower(strings.TrimSpace(level)) {
-	case LevelOff:
+	case LevelOff, "":
 		return ""
 	case LevelLite:
 		return promptLite
@@ -118,8 +120,7 @@ func GetPrompt(level string) string {
 	case LevelFull:
 		return promptFull
 	default:
-		// Fallback to full per reference open-sse/rtk/antislop.js
-		return promptFull
+		return promptLite
 	}
 }
 

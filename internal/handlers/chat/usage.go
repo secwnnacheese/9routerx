@@ -414,6 +414,11 @@ func usageMetaJSON(ctx context.Context, info *UsageLogInfo) string {
 	if combo != "" {
 		meta["combo"] = combo
 	}
+	if rec := FallbackAttemptRecorderFrom(ctx); rec != nil {
+		if pattern := rec.StyleProfile(); pattern != "" {
+			meta["styleProfile"] = pattern
+		}
+	}
 	if reason := fallbackReasonFromAttempts(ctx, info); reason != "" {
 		meta["fallbackReason"] = reason
 	} else if combo != "" {

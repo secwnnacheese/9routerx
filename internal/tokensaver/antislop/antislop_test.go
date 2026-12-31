@@ -54,11 +54,16 @@ func TestGetPrompt(t *testing.T) {
 		}
 	})
 
-	t.Run("unknown_level_falls_back_to_full", func(t *testing.T) {
+	t.Run("unknown_level_falls_back_to_lite", func(t *testing.T) {
+		// A typo must never silently inject the ~42k-char full core; the
+		// cheap lite filter is the safe landing spot.
 		unknown := GetPrompt("unrecognized-level")
-		full := GetPrompt(LevelFull)
-		if unknown != full {
-			t.Errorf("unknown level did not fall back to full")
+		lite := GetPrompt(LevelLite)
+		if unknown != lite {
+			t.Errorf("unknown level did not fall back to lite")
+		}
+		if got := GetPrompt(""); got != "" {
+			t.Errorf("empty level must inject nothing, got %d chars", len(got))
 		}
 	})
 }

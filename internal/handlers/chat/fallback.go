@@ -1762,13 +1762,21 @@ func (h *ChatHandler) applyTokenSavers(ctx context.Context, body []byte, claudeN
 	if claudeNative {
 		inject = tokensaver.InjectSystemPromptClaude
 	}
-	if h.TokenSaver.CavemanEnabled() {
+	// Per-lane style (settings styleProfiles, keyed by the requested combo
+	// name): a writing lane can turn the coding styles off while a coding
+	// lane keeps or enables them. No table / no match resolves to the
+	// global style exactly, byte-identical to the historical injection.
+	style := h.TokenSaver.ResolveStyle(translator.RequestedModelFromContext(ctx))
+	if style.Matched {
+		FallbackAttemptRecorderFrom(ctx).SetStyleProfile(style.Pattern)
+	}
+	if style.CavemanEnabled {
 		bypass := false
 		if h.TokenSaver.CavemanAutoClarity() && tokensaver.ShouldBypassCaveman(out) {
 			bypass = true
 		}
 		if !bypass {
-			prompt := tokensaver.GetCavemanPromptWithLang(h.TokenSaver.CavemanLevel(), h.TokenSaver.CavemanLanguage())
+			prompt := tokensaver.GetCavemanPromptWithLang(style.CavemanLevel, h.TokenSaver.CavemanLanguage())
 			if next, did := inject(out, prompt); did {
 				out = next
 			}
@@ -1780,13 +1788,13 @@ func (h *ChatHandler) applyTokenSavers(ctx context.Context, body []byte, claudeN
 			out = next
 		}
 	}
-	if h.TokenSaver.ADHDEnabled() {
-		prompt := tokensaver.GetADHDPrompt(h.TokenSaver.ADHDLevel())
+	if style.ADHDEnabled {
+		prompt := tokensaver.GetADHDPrompt(style.ADHDLevel)
 		if next, did := inject(out, prompt); did {
 			out = next
 		}
 	}
-	if lvl := h.TokenSaver.AntislopLevel(); lvl != "" && lvl != "off" {
+	if lvl := style.AntislopLevel; lvl != "" && lvl != "off" {
 		if prompt := antislop.GetPrompt(lvl); prompt != "" {
 			if next, did := inject(out, prompt); did {
 				out = next
@@ -1915,14 +1923,23 @@ var (
 
 const (
 	minResetCooldown = 5 * time.Second
-	maxResetCooldown = 2 * time.Hour
+	// maxResetCooldown caps a provider-named reset wait. It was 2h, which
+	// re-picked accounts whose named window is longer than that: GLM's
+	// 5-hour and weekly Coding Plan windows, Synthetic's 5-hour window and
+	// Antigravity's weekly quota all reset past 2h, so the account absorbed
+	// another doomed request every 2h until the real reset. 7d covers the
+	// weekly windows; a monthly reset (GLM 1310) is re-probed weekly and
+	// re-locked by the next 429. Beyond 7d a value is treated as nonsense
+	// rather than a schedule, so a bogus header cannot park an account
+	// indefinitely.
+	maxResetCooldown = 7 * 24 * time.Hour
 )
 
 // extractResetDuration attempts to extract a structured reset duration from an error payload.
 // It parses:
 // 1. Google RPC ErrorInfo metadata: quotaResetDelay ("1h12m28.109534319s")
 // 2. Text message patterns: "Resets in 1h12m28s."
-// 3. Clamps duration between 5 seconds and 2 hours to prevent deadlock / indefinite lockout.
+// 3. Clamps duration between minResetCooldown and maxResetCooldown to prevent deadlock / indefinite lockout.
 func extractResetDuration(body []byte) (time.Duration, bool) {
 	if len(body) == 0 {
 		return 0, false

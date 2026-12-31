@@ -3,6 +3,8 @@ package db
 
 import (
 	json "encoding/json/v2"
+	"strings"
+
 	"github.com/yanstd888/9routerx/internal/handlerutil"
 )
 
@@ -205,6 +207,7 @@ func applyPromptSettings(s *SettingsData, raw map[string]any) {
 	if lvl := handlerutil.GetString(raw, "antislopLevel"); lvl != "" {
 		s.AntislopLevel = lvl
 	}
+	s.StyleProfiles = parseStyleProfiles(raw["styleProfiles"])
 	if v, ok := raw["systemPromptEnabled"].(bool); ok {
 		s.SystemPromptEnabled = v
 	}
@@ -214,6 +217,39 @@ func applyPromptSettings(s *SettingsData, raw map[string]any) {
 	if v := handlerutil.GetString(raw, "systemPromptSuffix"); v != "" {
 		s.SystemPromptSuffix = v
 	}
+}
+
+// parseStyleProfiles reads the per-lane style table. Absent or wrongly
+// typed means nil (global style everywhere); malformed entries — a
+// non-object profile, an empty pattern, a non-string level — are dropped
+// rather than widened into a match the operator never wrote. Levels are
+// normalized to lower case so "OFF" and "off" are the same instruction.
+func parseStyleProfiles(v any) map[string]StyleProfile {
+	table, ok := v.(map[string]any)
+	if !ok || len(table) == 0 {
+		return nil
+	}
+	out := make(map[string]StyleProfile, len(table))
+	for pattern, rawProfile := range table {
+		pattern = strings.TrimSpace(pattern)
+		fields, ok := rawProfile.(map[string]any)
+		if pattern == "" || !ok {
+			continue
+		}
+		level := func(key string) string {
+			s, _ := fields[key].(string)
+			return strings.ToLower(strings.TrimSpace(s))
+		}
+		out[pattern] = StyleProfile{
+			Caveman:  level("caveman"),
+			ADHD:     level("adhd"),
+			Antislop: level("antislop"),
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func applyHeadroomSettings(s *SettingsData, raw map[string]any) {
