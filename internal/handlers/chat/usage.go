@@ -372,6 +372,56 @@ func estimateCompletionTokens(responseContent string) int {
 	return n
 }
 
+// fallbackReasonFromAttempts names why earlier members did not serve: the
+// failed attempts before the serving provider/model, as
+// "provider/model=status;...". Empty when the first member served.
+func fallbackReasonFromAttempts(ctx context.Context, info *UsageLogInfo) string {
+	rec := FallbackAttemptRecorderFrom(ctx)
+	if rec == nil || info == nil {
+		return ""
+	}
+	var parts []string
+	for _, a := range rec.Snapshot() {
+		if a.Provider == info.Provider && a.Model == info.Model && a.StatusCode >= 200 && a.StatusCode < 300 {
+			continue
+		}
+		if a.StatusCode >= 200 && a.StatusCode < 300 {
+			continue
+		}
+		parts = append(parts, fmt.Sprintf("%s/%s=%d", a.Provider, a.Model, a.StatusCode))
+	}
+	return strings.Join(parts, ";")
+}
+
+// usageMetaJSON is the usageHistory meta column: serving provider+model+
+// connection always, plus requested model, combo, served member and the
+// fallback reason when earlier members failed — so a tail-served row can
+// never masquerade as the combo head.
+func usageMetaJSON(ctx context.Context, info *UsageLogInfo) string {
+	meta := map[string]any{
+		"provider":     info.Provider,
+		"model":        info.Model,
+		"connectionId": info.ConnectionID,
+		"servedMember": info.Provider + "/" + info.Model,
+	}
+	if info.RequestedModel != "" {
+		meta["requestedModel"] = info.RequestedModel
+	}
+	if combo := comboDispatchFrom(ctx); combo != "" {
+		meta["combo"] = combo
+	} else if info.ComboName != "" {
+		meta["combo"] = info.ComboName
+	}
+	if reason := fallbackReasonFromAttempts(ctx, info); reason != "" {
+		meta["fallbackReason"] = reason
+	}
+	encoded, err := json.Marshal(meta)
+	if err != nil {
+		return "{}"
+	}
+	return string(encoded)
+}
+
 // LogUsage is the exported method to persist a usage record and update connection metadata.
 func (h *ChatHandler) LogUsage(ctx context.Context, info *UsageLogInfo, usage *translator.OpenAIUsage, latencyMs int64, requestBody []byte, metrics *streamMetrics) {
 	h.logUsage(ctx, info, usage, latencyMs, requestBody, metrics)
@@ -421,12 +471,18 @@ func (h *ChatHandler) logUsage(ctx context.Context, info *UsageLogInfo, usage *t
 		CacheCreationTokens: cacheCreationTokens,
 		ReasoningTokens:     usage.ReasoningTokens(),
 	})
-	metaJSON := fmt.Sprintf(`{"provider":"%s","model":"%s","connectionId":"%s"}`, info.Provider, info.Model, info.ConnectionID)
+	metaJSON := usageMetaJSON(ctx, info)
 
 	usageKVs := []any{
 		"provider", info.Provider, "model", info.Model,
 		"prompt", usage.PromptTokens, "completion", usage.CompletionTokens, "cached", cachedTokens,
 		"cache_creation", cacheCreationTokens, "ttft_ms", ttftMs, "latency_ms", latencyMs, "cost", cost,
+	}
+	if combo := comboDispatchFrom(ctx); combo != "" {
+		usageKVs = append(usageKVs, "combo", combo, "served_member", info.Provider+"/"+info.Model)
+	}
+	if reason := fallbackReasonFromAttempts(ctx, info); reason != "" {
+		usageKVs = append(usageKVs, "fallback_reason", reason)
 	}
 	if info.SavedTokens > 0 {
 		usageKVs = append(usageKVs, "compressed", fmt.Sprintf("%d->%d (%d%% saved)", info.OriginalInputTokens, info.OriginalInputTokens-info.SavedTokens, info.SavedPercent))

@@ -120,6 +120,27 @@ func callerMayWriteAuthSettings(repo *db.Repo, r *http.Request) bool {
 	return !ok || scope == db.DashboardTokenScopeAdmin
 }
 
+// validateAuthModeUpdate refuses SSO auth modes at save time. This fork has
+// no OIDC/SAML login flow (settings, metadata and connection tests only), so
+// authMode=sso/oidc/saml would disable the only working login and lock the
+// operator out. Password mode (and an absent key) stays valid; a legacy
+// stored sso value fails safe at login instead (ssoPasswordDisabled).
+func validateAuthModeUpdate(updates map[string]any) error {
+	v, ok := updates["authMode"]
+	if !ok {
+		return nil
+	}
+	mode, _ := v.(string)
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case "", "password":
+		return nil
+	case "sso", "oidc", "saml":
+		return fmt.Errorf("authMode %q is not supported: SSO login is not implemented in this build and would lock out password login; keep authMode=password", mode)
+	default:
+		return fmt.Errorf("authMode %q is not a known auth mode", mode)
+	}
+}
+
 // writePlainError answers with Next's flat { error: "message" } shape instead of
 // the OpenAI-style envelope, because the dashboard UI reads data.error as text.
 func writePlainError(w http.ResponseWriter, status int, message string) {
@@ -228,6 +249,11 @@ func (h *DashboardHandler) HandleUpdateSettings(w http.ResponseWriter, r *http.R
 			handlerutil.WriteJSONError(w, http.StatusBadRequest, "setting "+key+" is read-only")
 			return
 		}
+	}
+
+	if err := validateAuthModeUpdate(updates); err != nil {
+		handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 
 	if err := validateProviderThinking(updates["providerThinking"]); err != nil {

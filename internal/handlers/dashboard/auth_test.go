@@ -317,9 +317,48 @@ func TestHandleAuthLogin_TunnelAndSSOGates(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed sso: %v", err)
 	}
+	// Fork fail-safe: no OIDC/SAML login flow exists in this build, so a
+	// stored authMode=sso must not lock password login out.
 	auth.ResetLoginLimiter()
-	if rec := postLogin(t, h, "s3cret-pass"); rec.Code != http.StatusForbidden {
-		t.Errorf("expected 403 for SSO-only password login, got %d: %s", rec.Code, rec.Body.String())
+	if rec := postLogin(t, h, "s3cret-pass"); rec.Code != http.StatusOK {
+		t.Errorf("expected 200 for password login despite stored authMode=sso, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// TestHandleUpdateSettings_RejectsSSOAuthMode pins the save-time half: SSO
+// modes are refused with a clear error instead of being stored and locking
+// the operator out; password mode stays valid.
+func TestHandleUpdateSettings_RejectsSSOAuthMode(t *testing.T) {
+	authTestEnv(t)
+	repo, cleanup := setupTestDB(t)
+	defer cleanup()
+	h := NewDashboardHandler(repo)
+
+	put := func(body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPut, "/api/settings", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		h.HandleUpdateSettings(rec, req)
+		return rec
+	}
+	for _, mode := range []string{"sso", "oidc", "saml", "SSO"} {
+		rec := put(`{"authMode":"` + mode + `"}`)
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("authMode=%s: got %d, want 400: %s", mode, rec.Code, rec.Body.String())
+		}
+		if !strings.Contains(rec.Body.String(), "not supported") {
+			t.Errorf("authMode=%s: error should explain SSO is unsupported, got %s", mode, rec.Body.String())
+		}
+	}
+	if rec := put(`{"authMode":"password"}`); rec.Code != http.StatusOK {
+		t.Errorf("authMode=password: got %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	raw, err := repo.GetSettingsRaw()
+	if err != nil {
+		t.Fatalf("GetSettingsRaw: %v", err)
+	}
+	if raw["authMode"] != "password" {
+		t.Errorf("stored authMode = %v, want password (rejected saves must not persist)", raw["authMode"])
 	}
 }
 

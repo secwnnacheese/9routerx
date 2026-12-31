@@ -3,6 +3,7 @@ package chat
 
 import (
 	"bytes"
+	"context"
 	stdlog "log"
 	"os"
 	"strings"
@@ -63,5 +64,28 @@ func TestAntigravityRosterBlockedUntil(t *testing.T) {
 	}
 	if want := fetched.Add(agRosterTTL); !until.Equal(want) {
 		t.Errorf("until=%v, want roster expiry %v", until, want)
+	}
+}
+
+// Complaint 8: usage meta always names serving provider+model+member, the
+// combo, and why earlier members did not serve.
+func TestUsageMetaJSONFallbackReason(t *testing.T) {
+	rec := NewFallbackAttemptRecorder()
+	rec.Record(FallbackAttempt{Provider: "antigravity", Model: "gemini-helium-medium", StatusCode: 429})
+	rec.Record(FallbackAttempt{Provider: "gemini", Model: "gemini-helium", StatusCode: 200})
+	ctx := WithComboDispatch(WithFallbackAttemptRecorder(context.Background(), rec), "combo-gemini-helium")
+	info := &UsageLogInfo{Provider: "gemini", Model: "gemini-helium", ConnectionID: "c-tail", RequestedModel: "combo-gemini-helium"}
+	meta := usageMetaJSON(ctx, info)
+	for _, want := range []string{
+		`"provider":"gemini"`, `"model":"gemini-helium"`, `"servedMember":"gemini/gemini-helium"`,
+		`"combo":"combo-gemini-helium"`, `"fallbackReason":"antigravity/gemini-helium-medium=429"`,
+		`"requestedModel":"combo-gemini-helium"`,
+	} {
+		if !strings.Contains(meta, want) {
+			t.Errorf("meta missing %s; got %s", want, meta)
+		}
+	}
+	if got := fallbackReasonFromAttempts(context.Background(), info); got != "" {
+		t.Errorf("no-attempt reason = %q, want empty", got)
 	}
 }

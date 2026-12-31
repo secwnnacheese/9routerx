@@ -434,25 +434,14 @@ func writeLoginLocked(w http.ResponseWriter, retryAfter int) {
 	})
 }
 
-// ssoPasswordDisabled mirrors upstream's SSO-only gate: when authMode is sso
-// (or the legacy oidc/saml values) and the matching IdP is configured,
-// password login is rejected with the provider-specific message.
+// ssoPasswordDisabled never disables password login in this fork. Upstream's
+// SSO-only gate assumed an OIDC/SAML login flow behind it; this build ships
+// only the settings, metadata and connection-test endpoints, no IdP login.
+// Honouring authMode=sso here would lock the operator out with no replacement
+// path, so a stored sso value (legacy DB, imported bundle) fails safe to
+// password login. Settings save refuses new sso values outright
+// (validateAuthModeUpdate in settings.go).
 func ssoPasswordDisabled(raw map[string]any) (string, bool) {
-	mode, _ := raw["authMode"].(string)
-	switch mode {
-	case "sso", "saml", "oidc":
-	default:
-		return "", false
-	}
-	if ssoTypeOf(raw, mode) == "saml" {
-		if samlConfigured(raw) {
-			return "Password login is disabled. Use SAML SSO sign in.", true
-		}
-		return "", false
-	}
-	if oidcConfigured(raw) {
-		return "Password login is disabled. Use OIDC sign in.", true
-	}
 	return "", false
 }
 
