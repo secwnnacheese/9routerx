@@ -99,3 +99,27 @@ func TestComboMemberHealth(t *testing.T) {
 		t.Errorf("orphan member = %+v", health[2])
 	}
 }
+
+// Hermes finding 1: members addressing a custom node by its registered
+// prefix (sy/model) must resolve to the node row ID connections are stored
+// under, not read as no-connection while usage proves they serve.
+func TestComboMemberHealthNodePrefixAlias(t *testing.T) {
+	repo, cleanup := setupTestDB(t)
+	defer cleanup()
+	nodeID := "openai-compatible-chat-662767b5-761a-4a12-a526-130a9ad1215d"
+	if _, err := repo.RawDB().Exec(
+		`INSERT INTO providerNodes (id, type, name, data, createdAt, updatedAt)
+		 VALUES (?, 'openai-compatible', 'Synthetic', '{"prefix":"sy","baseUrl":"https://api.synthetic.new/v1"}', '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z')`, nodeID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.RawDB().Exec(
+		`INSERT INTO providerConnections (id, provider, authType, name, isActive, data, createdAt, updatedAt)
+		 VALUES ('c-sy', ?, 'apikey', 'sy', 1, '{}', '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z')`, nodeID); err != nil {
+		t.Fatal(err)
+	}
+	h := &DashboardHandler{Repo: repo}
+	health := h.comboMemberHealth([]string{"sy/hf:deepseek-ai/DeepSeek-V4.1-Flash-1214"}, nil)
+	if len(health) != 1 || health[0].Status != "ok" || health[0].Provider != nodeID {
+		t.Errorf("node-prefix member health = %+v, want ok under %s", health, nodeID)
+	}
+}

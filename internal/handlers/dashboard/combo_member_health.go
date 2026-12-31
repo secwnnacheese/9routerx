@@ -17,6 +17,16 @@ import (
 func (h *DashboardHandler) comboMemberHealth(members []string, comboNames map[string]bool) []models.ComboMemberHealth {
 	out := make([]models.ComboMemberHealth, 0, len(members))
 	byProvider := map[string][]*models.ProviderConnection{}
+	// Combo members address custom nodes by their registered prefix
+	// (sy/model), while connections are stored under the node row ID
+	// (openai-compatible-chat-<uuid>). Resolve prefix -> node ID first,
+	// mirroring chat resolution, or every node member reads no-connection.
+	nodeByPrefix := map[string]string{}
+	if prefixMap, err := h.Repo.GetProviderNodePrefixMap(); err == nil {
+		for nodeID, prefix := range prefixMap {
+			nodeByPrefix[prefix] = nodeID
+		}
+	}
 	for _, member := range members {
 		health := models.ComboMemberHealth{Member: member, Status: "unknown"}
 		provider, model, found := strings.Cut(member, "/")
@@ -27,7 +37,11 @@ func (h *DashboardHandler) comboMemberHealth(members []string, comboNames map[st
 			out = append(out, health)
 			continue
 		}
-		health.Provider = providers.ResolveAlias(provider)
+		if nodeID, ok := nodeByPrefix[provider]; ok {
+			health.Provider = nodeID
+		} else {
+			health.Provider = providers.ResolveAlias(provider)
+		}
 		health.Model = model
 		conns, cached := byProvider[health.Provider]
 		if !cached {
