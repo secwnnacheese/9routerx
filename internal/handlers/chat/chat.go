@@ -106,10 +106,10 @@ func (h *ChatHandler) HandleChatCompletions(w http.ResponseWriter, r *http.Reque
 	// present and every constraint (enum/default/required/const/$ref) intact, so
 	// a 50-tool catalog stops costing a large token prefix on every turn. Off
 	// (or unset) the body is byte-identical to what arrived.
-	if tokensaver.ShrinkEnabled() {
+	if mode := tokensaver.ShrinkModeFromEnv(); mode != tokensaver.ShrinkOff {
 		var payload map[string]any
 		if err := json.Unmarshal(body, &payload); err == nil && payload != nil {
-			if shrunk := tokensaver.ShrinkToolCatalog(payload, true); shrunk != nil {
+			if shrunk := tokensaver.ShrinkToolCatalogMode(payload, mode); shrunk != nil {
 				if reb, err := json.Marshal(shrunk); err == nil {
 					body = reb
 				}

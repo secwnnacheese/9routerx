@@ -3,10 +3,39 @@ package tokensaver
 
 import "os"
 
+// ShrinkMode selects how aggressively the tool catalog is compressed.
+// The zero value is off: the request body stays byte-identical to what
+// arrived, which is the default when the knob is unset.
+type ShrinkMode int
+
+const (
+	ShrinkOff ShrinkMode = iota
+	// ShrinkStrip removes every prose key (description included). This is
+	// the historical "1" behaviour; measured A/B on a real 20-tool agent
+	// catalog it saved the most tokens but cost first-call tool accuracy.
+	ShrinkStrip
+	// ShrinkCap120 keeps the first 120 runes of each description and strips
+	// examples/title. It keeps the tool's purpose visible to the model at
+	// roughly half the catalog cost of the full text.
+	ShrinkCap120
+)
+
+// ShrinkModeFromEnv reads 9ROUTERX_TOOL_CATALOG_SHRINK: "1" = strip,
+// "cap120" = capped descriptions, anything else (incl. unset) = off.
+func ShrinkModeFromEnv() ShrinkMode {
+	switch os.Getenv("9ROUTERX_TOOL_CATALOG_SHRINK") {
+	case "1":
+		return ShrinkStrip
+	case "cap120":
+		return ShrinkCap120
+	default:
+		return ShrinkOff
+	}
+}
+
 // ShrinkEnabled reports whether B3 tool-catalog compression is switched on.
-// Default OFF: unset keeps the request body byte-identical to what arrived.
 func ShrinkEnabled() bool {
-	return os.Getenv("9ROUTERX_TOOL_CATALOG_SHRINK") == "1"
+	return ShrinkModeFromEnv() != ShrinkOff
 }
 
 // shrinkableStringKeys are the PROSE keys stripped when the catalog is shrunk.
@@ -20,6 +49,8 @@ var shrinkableStringKeys = []string{
 	"title",
 }
 
+const shrinkDescriptionCap = 120
+
 // ShrinkToolCatalog compresses the `tools` array of a chat request body when
 // enabled: it strips long descriptions, examples and schema prose while keeping
 // every tool present and every constraint the model needs to emit a VALID tool
@@ -32,7 +63,16 @@ var shrinkableStringKeys = []string{
 // The shrink walks each tool object recursively and edits it IN PLACE, so the
 // caller's map is mutated; the returned value is the same map for chaining.
 func ShrinkToolCatalog(body map[string]any, enabled bool) map[string]any {
-	if !enabled || body == nil {
+	if !enabled {
+		return body
+	}
+	return ShrinkToolCatalogMode(body, ShrinkStrip)
+}
+
+// ShrinkToolCatalogMode is ShrinkToolCatalog with an explicit mode.
+// ShrinkOff returns the body unchanged.
+func ShrinkToolCatalogMode(body map[string]any, mode ShrinkMode) map[string]any {
+	if mode == ShrinkOff || body == nil {
 		return body
 	}
 	raw, ok := body["tools"]
@@ -44,7 +84,7 @@ func ShrinkToolCatalog(body map[string]any, enabled bool) map[string]any {
 		return body
 	}
 	for _, tool := range tools {
-		shrinkNode(tool)
+		shrinkNodeMode(tool, mode)
 	}
 	return body
 }
@@ -52,18 +92,32 @@ func ShrinkToolCatalog(body map[string]any, enabled bool) map[string]any {
 // shrinkNode strips prose keys from one node and recurses into every value that
 // could carry more schema. Constraint keys (enum, default, required, const,
 // $ref, type, properties, ...) are never in the prose lists, so they survive.
-func shrinkNode(node any) {
+func shrinkNodeMode(node any, mode ShrinkMode) {
 	switch typed := node.(type) {
 	case map[string]any:
 		for _, key := range shrinkableStringKeys {
+			if key == "description" && mode == ShrinkCap120 {
+				if desc, ok := typed[key].(string); ok {
+					typed[key] = capRunes(desc, shrinkDescriptionCap)
+					continue
+				}
+			}
 			delete(typed, key)
 		}
 		for _, v := range typed {
-			shrinkNode(v)
+			shrinkNodeMode(v, mode)
 		}
 	case []any:
 		for _, v := range typed {
-			shrinkNode(v)
+			shrinkNodeMode(v, mode)
 		}
 	}
+}
+
+func capRunes(s string, cap int) string {
+	runes := []rune(s)
+	if len(runes) <= cap {
+		return s
+	}
+	return string(runes[:cap])
 }

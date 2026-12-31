@@ -176,3 +176,64 @@ func TestShrinkToolCatalog_NoToolsIsNoop(t *testing.T) {
 		}
 	}
 }
+
+// TestShrinkToolCatalogMode_Cap120KeepsPurposePrefix pins the tuned mode:
+// descriptions survive truncated to 120 runes (tool purpose stays visible),
+// examples/title are still stripped, constraints survive, and a short
+// description is left untouched.
+func TestShrinkToolCatalogMode_Cap120KeepsPurposePrefix(t *testing.T) {
+	long := ""
+	for len([]rune(long)) < 300 {
+		long += "purpose text "
+	}
+	body := bodyWithTools([]map[string]any{{
+		"type": "function",
+		"function": map[string]any{
+			"name":        "memory",
+			"description": long,
+			"title":       "Memory",
+			"parameters": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"old_text": map[string]any{"type": "string", "description": "short", "examples": []string{"x"}},
+				},
+				"required": []string{"old_text"},
+			},
+		},
+	}})
+	out := ShrinkToolCatalogMode(body, ShrinkCap120)
+	tools := out["tools"].([]any)
+	fn := tools[0].(map[string]any)["function"].(map[string]any)
+	desc, ok := fn["description"].(string)
+	if !ok || len([]rune(desc)) != 120 {
+		t.Fatalf("description = %q..., want 120-rune prefix", desc[:min(40, len(desc))])
+	}
+	if _, ok := fn["title"]; ok {
+		t.Error("title survived cap120 shrink")
+	}
+	props := fn["parameters"].(map[string]any)["properties"].(map[string]any)
+	oldText := props["old_text"].(map[string]any)
+	if oldText["description"] != "short" {
+		t.Errorf("short description = %v, want untouched", oldText["description"])
+	}
+	if _, ok := oldText["examples"]; ok {
+		t.Error("examples survived cap120 shrink")
+	}
+}
+
+// TestShrinkModeFromEnv pins the knob values: unset/garbage = off (default),
+// "1" = legacy strip, "cap120" = tuned mode.
+func TestShrinkModeFromEnv(t *testing.T) {
+	for value, want := range map[string]ShrinkMode{
+		"": ShrinkOff, "0": ShrinkOff, "yes": ShrinkOff,
+		"1": ShrinkStrip, "cap120": ShrinkCap120,
+	} {
+		t.Setenv("9ROUTERX_TOOL_CATALOG_SHRINK", value)
+		if got := ShrinkModeFromEnv(); got != want {
+			t.Errorf("env %q: mode = %v, want %v", value, got, want)
+		}
+		if got := ShrinkEnabled(); got != (want != ShrinkOff) {
+			t.Errorf("env %q: enabled = %v, want %v", value, got, want != ShrinkOff)
+		}
+	}
+}
