@@ -383,23 +383,27 @@ func (r *Repo) HashLegacyApiKeys(ctx context.Context) (int, error) {
 		return 0, fmt.Errorf("hash legacy api keys: list: %w", err)
 	}
 	type legacy struct{ id, key string }
-	var pending []legacy
-	for rows.Next() {
-		var l legacy
-		if err := rows.Scan(&l.id, &l.key); err != nil {
-			_ = rows.Close()
-			return 0, fmt.Errorf("hash legacy api keys: scan: %w", err)
+	pending, err := func() ([]legacy, error) {
+		defer func() { _ = rows.Close() }()
+		var out []legacy
+		for rows.Next() {
+			var l legacy
+			if err := rows.Scan(&l.id, &l.key); err != nil {
+				return nil, fmt.Errorf("hash legacy api keys: scan: %w", err)
+			}
+			if l.key == "" || strings.HasPrefix(l.key, hashedKeyPrefix) || strings.HasPrefix(l.key, "sxb1-masked:") {
+				continue
+			}
+			out = append(out, l)
 		}
-		if l.key == "" || strings.HasPrefix(l.key, hashedKeyPrefix) || strings.HasPrefix(l.key, "sxb1-masked:") {
-			continue
+		if err := rows.Err(); err != nil {
+			return nil, fmt.Errorf("hash legacy api keys: list: %w", err)
 		}
-		pending = append(pending, l)
+		return out, nil
+	}()
+	if err != nil {
+		return 0, err
 	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return 0, fmt.Errorf("hash legacy api keys: list: %w", err)
-	}
-	_ = rows.Close()
 
 	converted := 0
 	for _, l := range pending {
