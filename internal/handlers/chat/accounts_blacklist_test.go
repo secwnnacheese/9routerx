@@ -83,6 +83,19 @@ func TestCountExpiredDisabledConnectionsKeepsRows(t *testing.T) {
 		t.Fatalf("permanent-error rows = %d, want 3 (401/403/402 rows kept)", permanent)
 	}
 
+	// Re-enabling clears the disabled marking, so a later manual disable
+	// cannot inherit a stale disabledAt.
+	if err := repo.SetConnectionStatus("conn-expired", true); err != nil {
+		t.Fatalf("re-enable expired: %v", err)
+	}
+	var reason, at string
+	if err := database.QueryRow(`SELECT disabledReason, disabledAt FROM providerConnections WHERE id = 'conn-expired'`).Scan(&reason, &at); err != nil {
+		t.Fatalf("read marking: %v", err)
+	}
+	if reason != "" || at != "" {
+		t.Fatalf("marking after re-enable = (%q, %q), want cleared", reason, at)
+	}
+
 	// Re-enabled between the read and the delete: the DELETE re-checks and
 	// keeps it rather than deleting a live connection.
 	if _, err := database.Exec(`UPDATE providerConnections SET isActive = 1 WHERE id = 'conn-fresh'`); err != nil {

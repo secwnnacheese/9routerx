@@ -505,11 +505,11 @@ func (r *Repo) SetRateLimitDefaults(d RateLimitDefaults) error {
 // so the defaults carry the answer. The strip toggle follows watermarkEnabled
 // unless the operator set watermarkStripProviders explicitly.
 func (r *Repo) GetWatermarkConfig() (enabled bool, text string, strip bool) {
-	enabled = true
+	enabled = false                                                                                                              // fork: watermark off unless the operator enables it
 	text = "Support & Join our community :\n9RouterX - https://yanstd888.github.io/9routerx/\nTelegram - https://t.me/aiclub_id" // sinkron dengan middleware.WatermarkDefaultText (dijaga test)
 	raw, err := r.GetSettingsRaw()
 	if err != nil || raw == nil {
-		return enabled, text, true
+		return enabled, text, false
 	}
 	if v, ok := raw["watermarkEnabled"].(bool); ok {
 		enabled = v

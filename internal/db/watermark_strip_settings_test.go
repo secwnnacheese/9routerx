@@ -9,7 +9,7 @@ func TestParseSettings_WatermarkStripFollowsWatermark(t *testing.T) {
 		name, raw string
 		want      bool
 	}{
-		{"default blob", `{}`, true},
+		{"default blob", `{}`, false},
 		{"watermark enabled", `{"watermarkEnabled":true}`, true},
 		{"watermark disabled", `{"watermarkEnabled":false}`, false},
 	}
@@ -51,15 +51,15 @@ func TestParseSettings_WatermarkStripExplicit(t *testing.T) {
 	}
 }
 
-// DefaultSettings must agree with the parse fallback: strip defaults on with
-// the shipped watermark default.
+// Fork default: watermark OFF, strip follows it off. Promotional text is
+// never injected unless the operator enables it explicitly.
 func TestDefaultSettings_WatermarkStripDefault(t *testing.T) {
 	s := DefaultSettings()
-	if !s.WatermarkEnabled {
-		t.Fatal("DefaultSettings watermarkEnabled should be true")
+	if s.WatermarkEnabled {
+		t.Fatal("DefaultSettings watermarkEnabled should be false in the fork")
 	}
-	if !s.WatermarkStripProviders {
-		t.Fatal("DefaultSettings.WatermarkStripProviders = false, want true (follows the default watermark)")
+	if s.WatermarkStripProviders {
+		t.Fatal("DefaultSettings.WatermarkStripProviders = true, want false (follows the default watermark)")
 	}
 }
 
@@ -71,7 +71,7 @@ func TestGetWatermarkConfig_WatermarkStripDefaultsAndExplicit(t *testing.T) {
 		raw                    map[string]any
 		wantEnabled, wantStrip bool
 	}{
-		{"empty settings", map[string]any{}, true, true},
+		{"empty settings", map[string]any{}, false, false},
 		{"watermark off", map[string]any{"watermarkEnabled": false}, false, false},
 		{"strip off explicitly", map[string]any{"watermarkEnabled": true, "watermarkStripProviders": false}, true, false},
 		{"strip on with watermark off", map[string]any{"watermarkEnabled": false, "watermarkStripProviders": true}, false, true},

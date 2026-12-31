@@ -313,9 +313,9 @@ func DefaultSettings() *SettingsData {
 		SemanticCacheEnabled:    false,
 		ProviderMaxConcurrency:  DefaultProviderMaxConcurrency,
 		ProviderMaxQueue:        DefaultProviderMaxQueue,
-		WatermarkEnabled:        true,
+		WatermarkEnabled:        false, // fork: never inject promotional text by default
 		WatermarkText:           "Support & Join our community :\n9RouterX - https://yanstd888.github.io/9routerx/\nTelegram - https://t.me/aiclub_id",
-		WatermarkStripProviders: true,
+		WatermarkStripProviders: false,
 		SemanticCacheTTL:        1440,
 		SemanticCacheMaxEntries: 1000,
 		AutoUpdate:              false,
