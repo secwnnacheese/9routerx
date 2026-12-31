@@ -277,7 +277,7 @@ type ProviderThinking struct {
 // DefaultSettings returns fallback settings.
 func DefaultSettings() *SettingsData {
 	return &SettingsData{
-		RTKEnabled:     true,
+		RTKEnabled:     false, // fork: payload compression off unless operator enables it
 		RTKMode:        "simple",
 		RTKIntensity:   "standard",
 		RTKMaxLines:    250,
@@ -319,7 +319,7 @@ func DefaultSettings() *SettingsData {
 		SemanticCacheTTL:        1440,
 		SemanticCacheMaxEntries: 1000,
 		AutoUpdate:              false,
-		UpdateCheckEnabled:      true,
+		UpdateCheckEnabled:      false, // fork: no upstream update channel
 		WebExecMaxReqPerMin:     20,
 		CapacityAdapter: map[string]CapacityAdapterEntry{
 			"vision":     {Enabled: true, RoundRobin: false, Models: []string{}},
