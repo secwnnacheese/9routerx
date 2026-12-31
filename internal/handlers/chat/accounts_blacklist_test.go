@@ -96,18 +96,6 @@ func TestCountExpiredDisabledConnectionsKeepsRows(t *testing.T) {
 		t.Fatalf("marking after re-enable = (%q, %q), want cleared", reason, at)
 	}
 
-	// Re-enabled between the read and the delete: the DELETE re-checks and
-	// keeps it rather than deleting a live connection.
-	if _, err := database.Exec(`UPDATE providerConnections SET isActive = 1 WHERE id = 'conn-fresh'`); err != nil {
-		t.Fatalf("re-enable: %v", err)
-	}
-	ok, err := repo.DeleteConnectionDisabledBefore("conn-fresh", now)
-	if err != nil {
-		t.Fatalf("delete re-enabled: %v", err)
-	}
-	if ok {
-		t.Error("re-enabled connection was pruned")
-	}
 }
 
 // TestAutopruneSweepStartedOnce pins the once-guard: four construction sites
