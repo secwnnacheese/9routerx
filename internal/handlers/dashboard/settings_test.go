@@ -153,6 +153,42 @@ func TestHandleGetSettings_StripsTOTPSecret(t *testing.T) {
 	}
 }
 
+// Fork: GET /api/settings reports the effective watermark state. A migrated
+// blob storing watermarkEnabled:true (upstream default) must read OFF while
+// ROUTERX_WATERMARK is unset, because injection is off; with the opt-in it
+// reads back ON.
+func TestHandleGetSettings_WatermarkEffectiveState(t *testing.T) {
+	repo, cleanup := setupSettingsTestDB(t)
+	defer cleanup()
+	router := setupTestRouter(repo)
+	if err := repo.UpdateSettingsRaw(map[string]any{"watermarkEnabled": true}); err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+	get := func() bool {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/api/settings", nil)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+		}
+		var body map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("decode response: %v", err)
+		}
+		enabled, _ := body["watermarkEnabled"].(bool)
+		return enabled
+	}
+	t.Setenv("ROUTERX_WATERMARK", "")
+	if get() {
+		t.Error("stored watermarkEnabled=true without opt-in must read OFF (effective)")
+	}
+	t.Setenv("ROUTERX_WATERMARK", "1")
+	if !get() {
+		t.Error("stored watermarkEnabled=true with ROUTERX_WATERMARK=1 must read ON")
+	}
+}
+
 func TestHandleUpdateSettings_PasswordChange(t *testing.T) {
 	repo, cleanup := setupSettingsTestDB(t)
 	defer cleanup()

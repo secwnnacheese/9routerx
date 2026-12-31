@@ -807,6 +807,13 @@ func sanitizeSettings(raw map[string]any) map[string]any {
 		delete(out, key)
 	}
 	sanitizeTOTPSetting(out)
+	// Fork: report the effective watermark state, not the stored one. A
+	// migrated blob may carry watermarkEnabled:true as the upstream
+	// default while injection stays off without ROUTERX_WATERMARK=1
+	// (db.GetWatermarkConfig); showing ON would mislead the operator.
+	if stored, ok := out["watermarkEnabled"].(bool); ok && stored && os.Getenv("ROUTERX_WATERMARK") != "1" {
+		out["watermarkEnabled"] = false
+	}
 	sanitizeNavVisibility(out)
 	sanitizeDisplayCurrency(out)
 	out["hasPassword"] = hasPassword
