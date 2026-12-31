@@ -11,10 +11,14 @@ import (
 // cloudcode-pa.googleapis.com (8d8fe421, v1.11.0) made every account answer
 // 429 RESOURCE_EXHAUSTED while quota remained (issue #519); the daily host
 // serves the same accounts. Usage/discovery RPCs keep their own hosts.
+//
+// Fork behaviour: the registry BaseURL carries no /v1internal suffix — the
+// request builder appends it — so the final URL has exactly one
+// /v1internal segment. Pin both the registry value and the final URL.
 func TestAntigravityChatHostIsDaily(t *testing.T) {
 	want := map[string]string{
 		"antigravity": "https://daily-cloudcode-pa.googleapis.com",
-		"gemini-cli":  "https://daily-cloudcode-pa.googleapis.com/v1internal",
+		"gemini-cli":  "https://daily-cloudcode-pa.googleapis.com",
 	}
 	for id, baseURL := range want {
 		cfg, ok := providers.KnownProviders[id]
@@ -23,6 +27,10 @@ func TestAntigravityChatHostIsDaily(t *testing.T) {
 		}
 		if cfg.BaseURL != baseURL {
 			t.Errorf("provider %q BaseURL = %q, want %q", id, cfg.BaseURL, baseURL)
+		}
+		finalURL := cfg.BaseURL + "/v1internal:generateContent"
+		if wantURL := "https://daily-cloudcode-pa.googleapis.com/v1internal:generateContent"; finalURL != wantURL {
+			t.Errorf("provider %q final URL = %q, want %q", id, finalURL, wantURL)
 		}
 	}
 }

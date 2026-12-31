@@ -592,11 +592,12 @@ func TestGetSettings_DisablePayloadTruncationOn(t *testing.T) {
 	}
 }
 
-// TestGetSettings_UpdateCheckEnabledDefaultOn pins the "Check updates" toggle
-// semantics: a settings row that never wrote the key reads as ON (the default),
-// an explicit false reads as OFF, and an explicit true sticks. The flag
-// governs the version check (banner + ticker), not the auto-apply flow.
-func TestGetSettings_UpdateCheckEnabledDefaultOn(t *testing.T) {
+// TestGetSettings_UpdateCheckEnabledDefaultOff pins the fork "Check updates"
+// toggle semantics: a settings row that never wrote the key reads as OFF
+// (fork default: no update check unless the operator enables it), an explicit
+// false reads as OFF, and an explicit true sticks. The flag governs the
+// version check (banner + ticker), not the auto-apply flow.
+func TestGetSettings_UpdateCheckEnabledDefaultOff(t *testing.T) {
 	database, cleanup := setupTestDB(t)
 	defer cleanup()
 	repo := NewRepo(database)
@@ -615,14 +616,14 @@ func TestGetSettings_UpdateCheckEnabledDefaultOn(t *testing.T) {
 		}
 	}
 
-	// A row from before the key existed: default ON.
+	// A row from before the key existed: fork default OFF.
 	insert(t, `{"rtkEnabled": true}`)
 	s, err := repo.GetSettings()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !s.UpdateCheckEnabled {
-		t.Error("absent updateCheckEnabled must read as ON (default)")
+	if s.UpdateCheckEnabled {
+		t.Error("absent updateCheckEnabled must read as OFF (fork default)")
 	}
 
 	// Explicit off.
