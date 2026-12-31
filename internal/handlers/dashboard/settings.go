@@ -1072,6 +1072,31 @@ type databaseExport struct {
 	Pricing             map[string]any           `json:"pricing"`
 }
 
+// hashLegacyKeyForExport rewrites one exported apiKeys row from legacy
+// plaintext to the hash-only shape. Rows already hashed (verifier present
+// or sentinel key) pass through unchanged.
+func hashLegacyKeyForExport(row map[string]any) error {
+	key, _ := row["key"].(string)
+	if key == "" || strings.HasPrefix(key, "\x00argon2id:") || strings.HasPrefix(key, "sxb1-masked:") {
+		return nil
+	}
+	if hash, _ := row["keyHash"].(string); hash != "" {
+		return nil
+	}
+	verifier, err := keikey.Hash(key)
+	if err != nil {
+		return fmt.Errorf("export api key %v: %w", row["id"], err)
+	}
+	lookup := keikey.LookupHash(key)
+	row["key"] = "\x00argon2id:" + lookup
+	row["keyHash"] = verifier
+	row["lookupHash"] = lookup
+	if display, _ := row["keyDisplay"].(string); display == "" {
+		row["keyDisplay"] = handlerutil.MaskAPIKey(key)
+	}
+	return nil
+}
+
 // queryer is the read surface shared by *sql.DB and *sql.Tx, so the export
 // walk can run either directly or inside one snapshot transaction.
 type queryer interface {
@@ -1106,6 +1131,7 @@ func (h *DashboardHandler) exportDatabase(ctx context.Context) (*databaseExport,
 			"usage history", "dashboard tokens", "plans", "teams", "guardrails",
 			"audit log", "security log", "request details", "sessions", "batches/files",
 			"totp enrollment", "tunnel/cloudflare/tailscale credentials",
+			"plaintext api keys (legacy rows are hashed on export)",
 		},
 		ProviderConnections: []map[string]any{},
 		ProviderNodes:       []map[string]any{},
@@ -1223,6 +1249,14 @@ func (h *DashboardHandler) exportDatabase(ctx context.Context) (*databaseExport,
 		}
 	}
 	for _, row := range out.APIKeys {
+		// M6: a legacy plaintext row must not travel in the export file.
+		// Hash it on the way out (argon2id verifier + lookup index +
+		// sentinel, the same shape a hash-only row already exports), so a
+		// restore still authenticates the same secret while the file
+		// itself carries no usable credential.
+		if err := hashLegacyKeyForExport(row); err != nil {
+			return nil, err
+		}
 		normalizeBool(row, "isActive")
 		models := []string{}
 		if id, _ := row["id"].(string); id != "" && len(allowlists[id]) > 0 {

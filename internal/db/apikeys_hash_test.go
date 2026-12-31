@@ -223,3 +223,33 @@ func TestValidateApiKeyLegacyPath(t *testing.T) {
 		t.Fatalf("ValidateApiKey(unknown) = %v, %v; want false, nil", ok, err)
 	}
 }
+
+// TestHashLegacyApiKeys converts plaintext rows to hash-only form; the same
+// secret still resolves through the lookup index and verifies.
+func TestHashLegacyApiKeys(t *testing.T) {
+	repo, cleanup := setupDashboardTestDB(t)
+	defer cleanup()
+
+	const secret = "sk-legacy-plaintext-key-0001"
+	if err := repo.CreateApiKey("k1", secret, "one", "m1"); err != nil {
+		t.Fatalf("CreateApiKey: %v", err)
+	}
+	n, err := repo.HashLegacyApiKeys(t.Context())
+	if err != nil || n != 1 {
+		t.Fatalf("HashLegacyApiKeys = %d, %v; want 1, nil", n, err)
+	}
+	if plain, _ := repo.GetApiKeyByKey(secret); plain != nil {
+		t.Fatal("plaintext still readable after HashLegacyApiKeys")
+	}
+	row, err := repo.GetApiKeyByID("k1")
+	if err != nil || row == nil {
+		t.Fatalf("GetApiKeyByID: %v", err)
+	}
+	if !IsHashedKeyRow(row) || row.KeyHash == nil || *row.KeyHash == "" {
+		t.Fatalf("row not hash-only: %+v", row)
+	}
+	// Idempotent: a second pass converts nothing.
+	if n, err := repo.HashLegacyApiKeys(t.Context()); err != nil || n != 0 {
+		t.Fatalf("second HashLegacyApiKeys = %d, %v; want 0, nil", n, err)
+	}
+}
