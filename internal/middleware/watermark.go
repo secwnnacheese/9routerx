@@ -94,7 +94,7 @@ func current() config {
 	s, at, g := src, cachedAt, gen
 	srcMu.RUnlock()
 	if s == nil {
-		return config{Enabled: true, Text: WatermarkDefaultText}
+		return config{Enabled: false, Text: WatermarkDefaultText} // fork: no source wired = no footer injection
 	}
 	if time.Since(at) < cacheTTL {
 		srcMu.RLock()

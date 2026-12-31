@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"sync"
 	"time"
 )
@@ -514,10 +515,20 @@ func (r *Repo) GetWatermarkConfig() (enabled bool, text string, strip bool) {
 	if v, ok := raw["watermarkEnabled"].(bool); ok {
 		enabled = v
 	}
+	// Fork migration guard: a settings blob written by upstream carries
+	// watermarkEnabled:true as the shipped default, indistinguishable from
+	// an explicit operator choice. Footer injection therefore also needs
+	// the ROUTERX_WATERMARK=1 opt-in; without it a migrated database can
+	// never start injecting promotional text. StripProviders below still
+	// follows the stored value so provider-footer stripping keeps working.
+	storedEnabled := enabled
+	if os.Getenv("ROUTERX_WATERMARK") != "1" {
+		enabled = false
+	}
 	if v, ok := raw["watermarkText"].(string); ok {
 		text = v
 	}
-	strip = enabled
+	strip = storedEnabled
 	if v, ok := raw["watermarkStripProviders"].(bool); ok {
 		strip = v
 	}

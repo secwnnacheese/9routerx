@@ -162,14 +162,14 @@
   let systemPromptSuffix = $state('')
 
   // Response watermark (footer) state. Defaults mirror the server defaults in
-  // internal/db/settings.go (enabled, shipped footer text) so the card renders
+  // internal/db/settings.go (disabled in this fork, shipped footer text) so the card renders
   // what an untouched install actually sends before the first save.
   const DEFAULT_WATERMARK_TEXT =
     'Support & Join our community :\n9RouterX - https://yanstd888.github.io/9routerx/\nTelegram - https://t.me/aiclub_id'
-  let watermarkEnabled = $state(true)
+  let watermarkEnabled = $state(false)
   let watermarkText = $state(DEFAULT_WATERMARK_TEXT)
   // Strip follows the watermark by default (server default mirrors this).
-  let watermarkStripProviders = $state(true)
+  let watermarkStripProviders = $state(false)
 
   // Routing behavior, admission, integrations and safety switches: backend
   // settings that had no dashboard control before (audit UI-gap batch).

@@ -13,6 +13,7 @@ func TestParseSettings_WatermarkStripFollowsWatermark(t *testing.T) {
 		{"watermark enabled", `{"watermarkEnabled":true}`, true},
 		{"watermark disabled", `{"watermarkEnabled":false}`, false},
 	}
+	t.Setenv("ROUTERX_WATERMARK", "1")
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			s, ok := parseSettings(tc.raw)
@@ -38,6 +39,7 @@ func TestParseSettings_WatermarkStripExplicit(t *testing.T) {
 		{"strip on, watermark on", `{"watermarkEnabled":true,"watermarkStripProviders":true}`, true},
 		{"strip off, watermark off", `{"watermarkEnabled":false,"watermarkStripProviders":false}`, false},
 	}
+	t.Setenv("ROUTERX_WATERMARK", "1")
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			s, ok := parseSettings(tc.raw)
@@ -76,6 +78,7 @@ func TestGetWatermarkConfig_WatermarkStripDefaultsAndExplicit(t *testing.T) {
 		{"strip off explicitly", map[string]any{"watermarkEnabled": true, "watermarkStripProviders": false}, true, false},
 		{"strip on with watermark off", map[string]any{"watermarkEnabled": false, "watermarkStripProviders": true}, false, true},
 	}
+	t.Setenv("ROUTERX_WATERMARK", "1")
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			r := openEphemeralSchemaDB(t)
@@ -89,5 +92,22 @@ func TestGetWatermarkConfig_WatermarkStripDefaultsAndExplicit(t *testing.T) {
 				t.Fatalf("GetWatermarkConfig = (enabled=%v, strip=%v), want (%v, %v)", enabled, strip, tc.wantEnabled, tc.wantStrip)
 			}
 		})
+	}
+}
+
+// TestGetWatermarkConfig_LegacyStoredTrueStaysOff: a migrated upstream
+// settings blob with watermarkEnabled:true must not inject the footer
+// without the fork opt-in env, while explicit strip still applies.
+func TestGetWatermarkConfig_LegacyStoredTrueStaysOff(t *testing.T) {
+	r := openEphemeralSchemaDB(t)
+	if err := r.UpdateSettingsRaw(map[string]any{"watermarkEnabled": true, "watermarkStripProviders": true}); err != nil {
+		t.Fatalf("UpdateSettingsRaw: %v", err)
+	}
+	enabled, _, strip := r.GetWatermarkConfig()
+	if enabled {
+		t.Fatal("enabled = true for legacy stored settings without ROUTERX_WATERMARK=1")
+	}
+	if !strip {
+		t.Fatal("strip = false, want explicit stored strip preserved")
 	}
 }
