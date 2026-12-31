@@ -161,12 +161,14 @@ func ForwardAutoclaw(w http.ResponseWriter, req *Request) error {
 		// the reader on every exit path or the armed timer fires after the budget
 		// and logs a false "stall detected" for a stream that already finished.
 		defer func() { _ = stream.Close() }()
+		usage := sseUsageCapture{ctx: req.Ctx}
+		defer usage.flush()
 		return proxy.SSECopy(w, stream, flusher, func(chunk []byte) {
 			if req.TTFT != nil && *req.TTFT == 0 && !req.StartTime.IsZero() {
 				*req.TTFT = time.Since(req.StartTime).Milliseconds()
 			}
 			if req.Ctx != nil {
-				captureUsageFromSSEChunk(req.Ctx, chunk)
+				usage.feed(chunk)
 			}
 		})
 	}
