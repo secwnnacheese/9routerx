@@ -79,16 +79,6 @@ Running `9routerx` with no arguments in a terminal opens a menu:
 0) Exit
 ```
 
-## MITM proxy
-
-Intercepts CLI tool traffic so it can be routed through the gateway:
-
-```bash
-9routerx mitm enable     # DNS redirect + TLS intercept on :443
-9routerx mitm status
-9routerx mitm disable    # stop the proxy and remove DNS entries
-```
-
 ## Flags
 
 There are no `--port` flags; use environment variables.

@@ -19,7 +19,7 @@ Included:
 - `providerNodes`, `proxyPools`
 - `apiKeys` and their per-key model access rows
 - `combos`
-- `modelAliases`, `customModels`, `mitmAlias`, `pricing` (the `kv` scopes)
+- `modelAliases`, `customModels`, `pricing` (the `kv` scopes)
 
 Not included (kept live on restore, and listed in `excluded`):
 

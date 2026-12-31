@@ -46,7 +46,7 @@ BUILD_EPOCH ?= $(strip $(shell git log -1 --format=%ct 2>/dev/null || date +%s 2
 # single-quoted form passed a quoted symbol name straight to the linker.
 LDFLAGS := -s -w -X "github.com/yanstd888/9routerx/internal/updater.CurrentVersion=$(VERSION)-fork.1" -X "github.com/yanstd888/9routerx/internal/brand.buildEpoch=$(BUILD_EPOCH)"
 
-.PHONY: build build-optimized run dev version update test test-short test-live test-integration vet vet-integration bench bench-go cross mitm-enable mitm-disable mitm-status docker docker-build clean help web-build web-dev changelog-merge
+.PHONY: build build-optimized run dev version update test test-short test-live test-integration vet vet-integration bench bench-go cross docker docker-build clean help web-build web-dev changelog-merge
 
 ## web-build — build frontend static assets (Svelte/Vite) into web/dist
 #
@@ -275,18 +275,6 @@ icons:
 	cd cmd/9routerx && $(GO_WINRES) make --in winres/winres.json --arch amd64 --out rsrc
 
 .PHONY: icons
-## mitm-enable — start MITM proxy
-mitm-enable: build
-	$(BINARY) mitm enable
-
-## mitm-disable — stop MITM proxy
-mitm-disable: build
-	$(BINARY) mitm disable
-
-## mitm-status — check MITM proxy status
-mitm-status: build
-	$(BINARY) mitm status
-
 ## docker — docker compose up
 docker:
 	docker compose up -d

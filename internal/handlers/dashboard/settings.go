@@ -164,7 +164,7 @@ const importFormatVersion = 1
 // with none of them is not a 9RouterX export and is refused before any wipe.
 var importSectionKeys = []string{
 	"settings", "providerConnections", "providerNodes", "proxyPools", "apiKeys",
-	"combos", "modelAliases", "customModels", "mitmAlias", "pricing", "connectionSecrets",
+	"combos", "modelAliases", "customModels", "pricing", "connectionSecrets",
 }
 
 // HandleGetSettings handles GET /api/settings.
@@ -1068,7 +1068,6 @@ type databaseExport struct {
 	Combos              []map[string]any         `json:"combos"`
 	ModelAliases        map[string]any           `json:"modelAliases"`
 	CustomModels        []any                    `json:"customModels"`
-	MitmAlias           map[string]any           `json:"mitmAlias"`
 	Pricing             map[string]any           `json:"pricing"`
 }
 
@@ -1140,7 +1139,6 @@ func (h *DashboardHandler) exportDatabase(ctx context.Context) (*databaseExport,
 		Combos:              []map[string]any{},
 		ModelAliases:        map[string]any{},
 		CustomModels:        []any{},
-		MitmAlias:           map[string]any{},
 		Pricing:             map[string]any{},
 	}
 
@@ -1557,9 +1555,6 @@ func (h *DashboardHandler) importDatabase(ctx context.Context, payload map[strin
 	if err := writeKVPayload(tx, "customModels", payload["customModels"], false); err != nil {
 		return nil, err
 	}
-	if err := writeKVPayload(tx, "mitmAlias", payload["mitmAlias"], true); err != nil {
-		return nil, err
-	}
 	if err := writeKVPayload(tx, "pricing", payload["pricing"], true); err != nil {
 		return nil, err
 	}
@@ -1908,8 +1903,6 @@ func loadKVScopes(db queryer, out *databaseExport) error {
 		switch scope {
 		case "modelAliases":
 			out.ModelAliases[key] = parseJSONValue(value, value)
-		case "mitmAlias":
-			out.MitmAlias[key] = parseJSONValue(value, map[string]any{})
 		case "pricing":
 			out.Pricing[key] = parseJSONValue(value, map[string]any{})
 		case "customModels":

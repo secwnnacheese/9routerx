@@ -71,7 +71,7 @@ released, because `TerminateProcess` returns before the listener is gone.
 flowchart TD
     Main[main] --> CLI[urfave/cli]
     CLI -->|server action| Params[CLIParams from flags]
-    CLI -->|version/update/mitm| Command[Run command directly]
+    CLI -->|version/update| Command[Run command directly]
     CLI -->|start/stop/restart/status/logs| Daemon[internal/daemon + internal/proc]
     Params --> Fx[fx.New AppModule]
     Fx --> Config[ConfigModule: Viper + Config + CLIParams]

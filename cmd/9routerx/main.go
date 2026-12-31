@@ -206,27 +206,6 @@ func main() {
 				},
 			},
 			{
-				Name:  "mitm",
-				Usage: "Manage MITM proxy for CLI tool traffic interception",
-				Subcommands: []*cli.Command{
-					{
-						Name:   "enable",
-						Usage:  "Start MITM proxy (DNS redirect + TLS intercept on :443)",
-						Action: mitmEnable,
-					},
-					{
-						Name:   "disable",
-						Usage:  "Stop MITM proxy and remove DNS entries",
-						Action: mitmDisable,
-					},
-					{
-						Name:   "status",
-						Usage:  "Show MITM proxy status",
-						Action: mitmStatus,
-					},
-				},
-			},
-			{
 				Name:   "start",
 				Usage:  "Start the gateway in the background and return (same as --background)",
 				Action: startDetached,
