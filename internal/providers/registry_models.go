@@ -487,7 +487,6 @@ var ProviderModels = map[string][]string{
 	"nodecode":             {"nodecode-cyber-v1"},
 	"totu-ai":              {"openai/gpt-5", "anthropic/claude-opus-4.8", "google/gemini-3.6-flash"},
 	"venice":               {"venice-uncensored-1-2", "zai-org-glm-5", "qwen3-235b-a22b-instruct-2507", "qwen3-coder-480b-a35b-instruct-turbo", "qwen3-vl-235b-a22b", "deepseek-v4-pro", "llama-3.3-70b", "hermes-3-llama-3.1-405b", "mistral-small-3-2-24b-instruct", "text-embedding-3-large", "text-embedding-bge-m3", "text-embedding-qwen3-8b", "venice-sd35", "flux-2-pro", "gpt-image-2"},
-	"venice-free":          {"deepseek-v4-1-flash-uncensored", "olafangensan-glm-4.7-flash-heretic", "venice-uncensored-1-2", "qwen3-coder-480b-a35b-instruct-turbo", "nvidia-nemotron-3-nano-30b-a3b", "nvidia-nemotron-3-ultra-550b-a55b"},
 	"volcengine-ark":       {"Doubao-Seed-2.0-Code", "Doubao-Seed-2.0-pro", "Doubao-Seed-2.0-lite", "Doubao-Seed-Code", "DeepSeek-V4-Flash", "DeepSeek-V4-Pro", "GLM-5.1", "MiniMax-M2.7", "Kimi-K2.6"},
 	"v1m":                  {"rev-latest", "v1m-decision-engine"},
 	"voyage":               {"voyage-3-large", "voyage-3.5", "voyage-3.5-lite", "voyage-code-3", "voyage-finance-2", "voyage-law-2", "voyage-multilingual-2"},

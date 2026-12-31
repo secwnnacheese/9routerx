@@ -221,10 +221,6 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		// Stored web sessions: metadata listing only, never session material.
 		r.Get("/sessions", h.HandleSessions)
 
-		// FASE 10.7 TLS stealth banner: the yellow compliance banner reads this
-		// on load and while the flag is on it cannot be dismissed.
-		r.Get("/tls-stealth/status", h.HandleGetTLSStealthStatus)
-
 		r.Get("/metrics", observ.Handler().ServeHTTP)
 
 		// Statusline (B5): mirrors the real-server mount in

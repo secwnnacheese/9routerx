@@ -34,7 +34,6 @@ import (
 	"github.com/yanstd888/9routerx/internal/resilience"
 	"github.com/yanstd888/9routerx/internal/schedule"
 	"github.com/yanstd888/9routerx/internal/shutdown"
-	"github.com/yanstd888/9routerx/internal/tlsstealth"
 	"github.com/yanstd888/9routerx/internal/updater"
 	"github.com/yanstd888/9routerx/internal/uptime"
 	"github.com/yanstd888/9routerx/internal/webexec"
@@ -219,23 +218,6 @@ func ProvideServer(p ServerParams) *http.Server {
 			// report on the same instance without threading it through the
 			// router constructors.
 			startWebExecHealthJob(shutdown.Context(), p.Repo)
-			// FASE 10.7 TLS stealth flag, ships OFF: the stealth lane
-			// keeps its plain client until ROUTERX_TLS_STEALTH.
-			tlsstealth.SetEnabled(p.Config.EnableTLSStealth)
-			if p.Config.EnableTLSStealth {
-				// The daily compliance alert is not optional while the
-				// flag is on: one notification-feed entry (day-scoped
-				// dedupe key) plus one webhook fan-out per 24h. The
-				// dispatcher is built per dispatch; it owns its own
-				// timeouts and drops a failed target silently.
-				dispatcher := webhooks.NewDispatcher(p.Repo)
-				tlsstealth.Default.StartAlertLoop(shutdown.Context(), p.Repo,
-					func(eventType, title, body, severity string) {
-						dispatcher.DispatchAll(shutdown.Context(), webhooks.Event{
-							Type: eventType, Title: title, Body: body, Severity: severity,
-						})
-					})
-			}
 			// Fase 3: dispatching chat traffic to private/loopback provider
 			// endpoints ships OFF and turns on only by operator opt-in in
 			// the settings row; see proxy.AssertDispatchURLAllowed for the

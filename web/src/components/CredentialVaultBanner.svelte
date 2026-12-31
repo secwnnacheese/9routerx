@@ -13,7 +13,7 @@
    * discover it from the schema.
    *
    * Renders nothing while the status is unknown — a failed read must not become
-   * a fake warning, the same rule the TLS-stealth banner follows.
+   * a fake warning.
    */
   let status = $state<{ enabled: boolean; plaintextCount?: number } | null>(null)
 

@@ -2099,12 +2099,6 @@ var KnownProviders = map[string]ProviderConfig{
 		BaseURL: "https://gpt.me/api/chat",
 		NoAuth:  true,
 	},
-	// Venice keyless webchat lane (xrouter T2a): the outerface endpoint wants
-	// an anonymously minted client-attestation token, which the executor adds.
-	"venice-free": {
-		BaseURL: "https://outerface.venice.ai/api/inference/chat",
-		NoAuth:  true,
-	},
 	// SuperToken (std.ai.id) is the first Sponsorship-category provider. The
 	// base URL comes from the owner; the gateway is OpenAI-compatible.
 	"supertoken": {

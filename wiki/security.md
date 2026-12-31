@@ -158,11 +158,9 @@ Two sidebar pages record what happened, at two levels:
 
 ## TLS transport boundaries
 
-TLS fingerprinting support lives in `internal/tlsstealth`. The global switch is
-not consumed by every outbound transport, and provider-specific fingerprints
-are configured independently. A profile's advertised browser version can also
-differ from the underlying library version. Do not assume one toggle changes
-all requests.
+Provider-specific TLS fingerprints are configured independently per web
+executor. A profile's advertised browser version can differ from the
+underlying library version.
 
 Some transports retry certificate failures with verification disabled unless
 `STRICT_SSL=true` or `STRICT_SSL=1`. Set strict verification for deployments

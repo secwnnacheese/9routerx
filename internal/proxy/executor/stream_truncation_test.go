@@ -63,18 +63,6 @@ func TestStreamBaiduMuseTruncatedUpstreamErrors(t *testing.T) {
 	}
 }
 
-func TestStreamVeniceFreeTruncatedUpstreamErrors(t *testing.T) {
-	event := "{\"kind\":\"content\",\"content\":\"hello\"}\n"
-	for _, isStream := range []bool{true, false} {
-		rec := httptest.NewRecorder()
-		err := streamVeniceFreeResponse(rec, &errAfterReader{payload: []byte(event)}, "m", isStream)
-		if err == nil {
-			t.Errorf("isStream=%v: truncated upstream must return an error", isStream)
-		}
-		assertNoTerminator(t, rec.Body.String())
-	}
-}
-
 func TestStreamGptmeTruncatedUpstreamErrors(t *testing.T) {
 	event := "data: {\"choices\":[{\"delta\":{\"content\":\"hello\"}}]}\n\n"
 	for _, isStream := range []bool{true, false} {

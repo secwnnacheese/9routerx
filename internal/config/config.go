@@ -39,7 +39,6 @@ type Config struct {
 	ADHDEnabled         bool
 	EnableWebExecutors  bool
 	FreeMilkEnabled     bool
-	EnableTLSStealth    bool
 	SeatAttemptBudgetMs int
 
 	// Proxy health sweeper (default OFF): periodic dual-target probes of every
@@ -356,7 +355,6 @@ func LoadConfigFromViper(v *viper.Viper) *Config {
 	ponytailEnabled := v.GetBool("PONYTAIL_ENABLED")
 	adhdEnabled := v.GetBool("ADHD_ENABLED")
 	enableWebExecutors := v.GetBool("ENABLE_WEB_EXECUTORS")
-	enableTLSStealth := v.GetBool("ROUTERX_TLS_STEALTH")
 	seatAttemptBudgetMs := v.GetInt("SEAT_ATTEMPT_BUDGET_MS")
 	proxyHealthSweeper := v.GetBool("PROXY_HEALTH_SWEEPER")
 	proxyHealthInterval := 30 * time.Minute
@@ -380,7 +378,6 @@ func LoadConfigFromViper(v *viper.Viper) *Config {
 		ADHDEnabled:          adhdEnabled,
 		EnableWebExecutors:   enableWebExecutors,
 		FreeMilkEnabled:      v.GetBool("FREEMILK_ENABLED"),
-		EnableTLSStealth:     enableTLSStealth,
 		SeatAttemptBudgetMs:  seatAttemptBudgetMs,
 		ProxyHealthSweeper:   proxyHealthSweeper,
 		ProxyHealthInterval:  proxyHealthInterval,

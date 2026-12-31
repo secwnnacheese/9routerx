@@ -682,8 +682,6 @@ internal/handlers/dashboard/settings_test.go
 internal/handlers/dashboard/teams.go
 internal/handlers/dashboard/teams_test.go
 internal/handlers/dashboard/teams_wire.go
-internal/handlers/dashboard/tlsstealth.go
-internal/handlers/dashboard/tlsstealth_test.go
 internal/handlers/dashboard/tokensaver.go
 internal/handlers/dashboard/tokensaver_test.go
 internal/handlers/dashboard/tunnel.go
@@ -1601,10 +1599,6 @@ internal/thinking/scan_test.go
 internal/thinking/suffix.go
 internal/thinking/writers.go
 internal/thinking/writers_table.go
-internal/tlsstealth/alerts.go
-internal/tlsstealth/tlsstealth.go
-internal/tlsstealth/tlsstealth_test.go
-internal/tlsstealth/transport.go
 internal/tokensaver/antislop/antislop.go
 internal/tokensaver/antislop/antislop_test.go
 internal/tokensaver/antislop/golden_test.go
@@ -1894,7 +1888,6 @@ web/src/components/SettingsView.svelte
 web/src/components/Sidebar.svelte
 web/src/components/SkillsView.svelte
 web/src/components/TerminalView.svelte
-web/src/components/TlsStealthBanner.svelte
 web/src/components/TokenSaverView.svelte
 web/src/components/TopBar.svelte
 web/src/components/UpdateModal.svelte

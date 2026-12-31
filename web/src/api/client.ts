@@ -1737,11 +1737,6 @@ export const api = {
    */
   geminiWebBrowserLogin: async (): Promise<{ cookie: string }> =>
     request<{ cookie: string }>('/api/providers/gemini-web/browser-login', { method: 'POST' }),
-  /** FASE 10.7 TLS stealth banner state: flag, active browser profile, legal notice. */
-  getTlsStealthStatus: async () =>
-    request<{ enabled: boolean; activeProfile: string; alertLoopRunning: boolean; legalNotice: string }>(
-      '/api/tls-stealth/status'
-    ),
   /**
    * Open a throwaway browser and sign in to DeepSeek Web, so the credential is
    * captured without a browser that keeps running and rotating the same

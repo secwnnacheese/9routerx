@@ -29,7 +29,6 @@
   import { loadView } from './lib/chunkLoad'
   import { notifications } from './lib/notifications'
   import TerminalView from './components/TerminalView.svelte'
-  import TlsStealthBanner from './components/TlsStealthBanner.svelte'
   import CredentialVaultBanner from './components/CredentialVaultBanner.svelte'
   import TopBar from './components/TopBar.svelte'
   import CommandPalette from './components/CommandPalette.svelte'
@@ -626,12 +625,6 @@
         }}
         onOpenSearch={() => (isPaletteOpen = true)}
       />
-
-      <!-- FASE 10.7: the TLS stealth compliance notice. Mandatory while the
-           flag is on; renders nothing otherwise. -->
-      <div class="px-6 lg:px-10 pt-4">
-        <TlsStealthBanner />
-      </div>
 
       <!-- Credential-vault state: without ROUTER_MASTER_KEY, provider
            credentials and browser sessions sit in the database unencrypted.

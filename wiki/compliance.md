@@ -16,7 +16,7 @@ controls, and nothing on this page is a guarantee of availability.
 | **Published free tier** | The provider's free quota, reached through its normal API. Limits and reset windows are listed in [Free Tiers](free-models.html). | Available as soon as a free-tier connection is configured. | Not treating the free tier as a guaranteed capacity; vendors rotate and cap it. |
 | **Web-session / browser lane** | A logged-in browser session (cookie) or a local browser driver, used against a website rather than a public API. | **Off by default.** Turned on per provider with `ENABLE_WEB_EXECUTORS` plus an explicit dashboard toggle. | Your own compliance with that site's terms, and the fragility of a session that can change without notice. |
 ## Why the browser lane is off by default
-The browser lane (`internal/webexec`, the TLS-stealth and CDP drivers) drives a
+The browser lane (`internal/webexec` and the CDP drivers) drives a
 website the way a person would. That is inherently more brittle and more
 ambiguous than an official API: session cookies expire, markup changes, and the
 site's terms may not anticipate automated use at all. For those reasons the
