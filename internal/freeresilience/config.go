@@ -10,7 +10,7 @@ import (
 // FallbackConfig is the free-provider fallback chain's configuration.
 //
 // It follows the env-var configuration pattern the rest of the gateway uses
-// (DATA_DIR, RTK_ENABLED, ROUTERX_ENABLE_A2A): plain environment variables
+// (DATA_DIR, RTK_ENABLED): plain environment variables
 // read at boot, with the same names in .env. No new settings schema — the
 // chain ships ON, so the behaviour works with zero configuration.
 type FallbackConfig struct {

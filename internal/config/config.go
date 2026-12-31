@@ -39,7 +39,6 @@ type Config struct {
 	ADHDEnabled         bool
 	EnableWebExecutors  bool
 	FreeMilkEnabled     bool
-	EnableA2A           bool
 	EnableTLSStealth    bool
 	SeatAttemptBudgetMs int
 
@@ -357,7 +356,6 @@ func LoadConfigFromViper(v *viper.Viper) *Config {
 	ponytailEnabled := v.GetBool("PONYTAIL_ENABLED")
 	adhdEnabled := v.GetBool("ADHD_ENABLED")
 	enableWebExecutors := v.GetBool("ENABLE_WEB_EXECUTORS")
-	enableA2A := v.GetBool("ROUTERX_ENABLE_A2A")
 	enableTLSStealth := v.GetBool("ROUTERX_TLS_STEALTH")
 	seatAttemptBudgetMs := v.GetInt("SEAT_ATTEMPT_BUDGET_MS")
 	proxyHealthSweeper := v.GetBool("PROXY_HEALTH_SWEEPER")
@@ -382,7 +380,6 @@ func LoadConfigFromViper(v *viper.Viper) *Config {
 		ADHDEnabled:          adhdEnabled,
 		EnableWebExecutors:   enableWebExecutors,
 		FreeMilkEnabled:      v.GetBool("FREEMILK_ENABLED"),
-		EnableA2A:            enableA2A,
 		EnableTLSStealth:     enableTLSStealth,
 		SeatAttemptBudgetMs:  seatAttemptBudgetMs,
 		ProxyHealthSweeper:   proxyHealthSweeper,

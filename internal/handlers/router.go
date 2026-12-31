@@ -4,7 +4,6 @@ package handlers
 import (
 	json "encoding/json/v2"
 	"github.com/go-chi/chi/v5"
-	"github.com/yanstd888/9routerx/internal/a2a"
 	"github.com/yanstd888/9routerx/internal/auth"
 	"github.com/yanstd888/9routerx/internal/clientconfig"
 	"github.com/yanstd888/9routerx/internal/constants"
@@ -778,25 +777,15 @@ func SetupServerRouter(r chi.Router, repo *db.Repo, ts *TokenSaverConfig) *chat.
 	// would be shadowed by that later registration (chi replaces the endpoint
 	// on a duplicate pattern).
 
-	// A2A (Agent-to-Agent protocol, FASE 10.2) — public paths, NOT inside the
-	// RequireApiKey group: discovery must work before a caller knows which
-	// token to present, and the JSON-RPC endpoint enforces its own bearer
-	// token and enable flag internally (a dashboard API key gate on top would
-	// double-gate a surface that authenticates itself).
-	a2aSrv := a2a.NewServer(repo)
-	r.Get("/.well-known/agent.json", a2aSrv.ServeAgentCard)
-	r.Post("/api/a2a", a2aSrv.ServeJSONRPC)
-	r.Get("/api/a2a/status", a2aSrv.ServeStatus)
-
-	// MCP server (Model Context Protocol, FASE 10.8) — same shape as A2A above:
-	// a public mount, NOT under the dashboard gate. ServeHTTP authenticates
+	// MCP server (Model Context Protocol, FASE 10.8) — a public mount,
+	// NOT under the dashboard gate. ServeHTTP authenticates
 	// itself (constant-time compare against ROUTERX_MCP_TOKEN, 403 when the
 	// token is unset) and an IDE's MCP client carries only that token — never a
 	// dashboard session or a client API key. Mounted inside the gated dashboard
 	// group, the gate answered "dashboard session required" to the very token
 	// the endpoint was built to verify, making the HTTP lane unusable on every
 	// install with requireLogin on (the default) while the stdio lane kept
-	// working. Same reasoning as the A2A comment: a dashboard API key gate on
+	// working. A dashboard API key gate on
 	// top would double-gate a surface that authenticates itself.
 	mcpSrv := mcpserver.NewMCPServer(repo)
 	r.Post("/api/mcp", mcpSrv.ServeHTTP)

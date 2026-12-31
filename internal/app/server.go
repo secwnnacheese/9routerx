@@ -15,7 +15,6 @@ import (
 
 	"go.uber.org/fx"
 
-	"github.com/yanstd888/9routerx/internal/a2a"
 	"github.com/yanstd888/9routerx/internal/backup"
 	"github.com/yanstd888/9routerx/internal/config"
 	"github.com/yanstd888/9routerx/internal/db"
@@ -220,14 +219,8 @@ func ProvideServer(p ServerParams) *http.Server {
 			// report on the same instance without threading it through the
 			// router constructors.
 			startWebExecHealthJob(shutdown.Context(), p.Repo)
-			// FASE 10.2 A2A + FASE 10.7 TLS stealth flags. Both ship OFF:
-			// the A2A surface refuses with 503 until ROUTERX_ENABLE_A2A,
-			// and the stealth lane keeps its plain client until
-			// ROUTERX_TLS_STEALTH.
-			a2a.SetEnabled(p.Config.EnableA2A)
-			if p.Config.EnableA2A && strings.TrimSpace(os.Getenv("ROUTERX_A2A_TOKEN")) == "" {
-				appLog.Warn("a2a", "A2A token not configured; enabled requests are refused")
-			}
+			// FASE 10.7 TLS stealth flag, ships OFF: the stealth lane
+			// keeps its plain client until ROUTERX_TLS_STEALTH.
 			tlsstealth.SetEnabled(p.Config.EnableTLSStealth)
 			if p.Config.EnableTLSStealth {
 				// The daily compliance alert is not optional while the
