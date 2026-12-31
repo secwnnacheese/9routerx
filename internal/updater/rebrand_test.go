@@ -2,23 +2,26 @@
 package updater
 
 import (
-	"strings"
+	"context"
 	"testing"
 )
 
-// TestRebrandUpdateChannelPointsAt9RouterX pins the R.1 rebrand: the default
-// update channel must answer from the 9RouterX repository, never from the
-// upstream fork's. A build that still points at luqman-v1/9routerx would
-// offer every user the ORIGINAL author's binary on `9routerx update` —
-// silently overwriting this codebase with someone else's release.
-func TestRebrandUpdateChannelPointsAt9RouterX(t *testing.T) {
-	if !strings.Contains(DefaultUpdateURL, "yanstd888/9routerx") {
-		t.Errorf("DefaultUpdateURL = %q, must point at yanstd888/9routerx", DefaultUpdateURL)
+// TestForkUpdateChannelUnconfigured pins the fork's update channel: both
+// defaults stay empty so no check or auto-update can reach the upstream
+// repository and overwrite this fork's binary with an upstream release
+// (dropping fork fixes). CheckUpdate must refuse the unconfigured channel
+// instead of dialing out. An operator may still set UPDATE_URL/UPDATE_REPO
+// to the fork's own releases explicitly.
+func TestForkUpdateChannelUnconfigured(t *testing.T) {
+	if DefaultUpdateURL != "" {
+		t.Errorf("DefaultUpdateURL = %q, want empty in the fork", DefaultUpdateURL)
 	}
-	if strings.Contains(DefaultUpdateURL, "luqman-v1") || strings.Contains(DefaultUpdateURL, "9router"+"-go") {
-		t.Errorf("DefaultUpdateURL still references the old repo: %q", DefaultUpdateURL)
+	if DefaultGitHubRepo != "" {
+		t.Errorf("DefaultGitHubRepo = %q, want empty in the fork", DefaultGitHubRepo)
 	}
-	if DefaultGitHubRepo != "yanstd888/9routerx" {
-		t.Errorf("DefaultGitHubRepo = %q, want yanstd888/9routerx", DefaultGitHubRepo)
+	t.Setenv("UPDATE_URL", "")
+	t.Setenv("UPDATE_REPO", "")
+	if _, err := CheckUpdate(context.Background()); err == nil {
+		t.Error("CheckUpdate with no configured channel: want error, got nil")
 	}
 }

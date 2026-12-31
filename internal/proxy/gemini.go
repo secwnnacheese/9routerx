@@ -20,9 +20,61 @@ import (
 	"github.com/yanstd888/9routerx/internal/translator"
 )
 
+// antigravityDailyBaseURL is the Cloud Code host that serves Antigravity
+// chat for entitled accounts; antigravityFallbackBaseURL is the current
+// host, kept as a second attempt for when the legacy daily host is gone
+// (transport failure, 404/410, gateway 5xx). Quota/auth/client errors
+// (429/401/403/400) never fall back: the second host would only repeat
+// them, and a real quota 429 must surface for cooldown handling.
+const (
+	antigravityDailyBaseURL    = "https://daily-cloudcode-pa.googleapis.com"
+	antigravityFallbackBaseURL = "https://cloudcode-pa.googleapis.com"
+)
+
 // ForwardGemini sends an OpenAI-format request to a Gemini-native endpoint.
-// projectID is non-empty for antigravity (cloudcode-pa.googleapis.com).
+// projectID is non-empty for antigravity. Antigravity/gemini-cli chat
+// targets the daily host first and falls back to the current host only
+// when the daily host itself appears gone (see hostFallbackEligible).
 func ForwardGemini(ctx context.Context, client *http.Client, cfg *providers.ProviderConfig, apiKey, bodyStr string, isStream bool, projectID, modelName string) (*http.Response, error) {
+	resp, err := forwardGeminiOnce(ctx, client, cfg, apiKey, bodyStr, isStream, projectID, modelName, "")
+	if err == nil || projectID == "" || cfg == nil || !hostFallbackEligible(ctx, err) {
+		return resp, err
+	}
+	base := strings.TrimRight(cfg.BaseURL, "/")
+	var alt string
+	switch {
+	case base == antigravityDailyBaseURL:
+		alt = antigravityFallbackBaseURL
+	case base == antigravityDailyBaseURL+"/v1internal":
+		alt = antigravityFallbackBaseURL + "/v1internal"
+	default:
+		return resp, err
+	}
+	log.Warn("gemini", "daily cloudcode host unreachable, retrying on fallback host", "model", modelName, "error", err)
+	return forwardGeminiOnce(ctx, client, cfg, apiKey, bodyStr, isStream, projectID, modelName, alt)
+}
+
+// hostFallbackEligible reports whether a failed daily-host attempt may be
+// retried on the fallback host: transport failures and host-gone/gateway
+// statuses only. Context cancellation and quota/auth/client verdicts are
+// final.
+func hostFallbackEligible(ctx context.Context, err error) bool {
+	if err == nil || ctx.Err() != nil {
+		return false
+	}
+	var uErr *UpstreamError
+	if errors.As(err, &uErr) {
+		switch uErr.StatusCode {
+		case http.StatusNotFound, http.StatusGone,
+			http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+			return true
+		}
+		return false
+	}
+	return true
+}
+
+func forwardGeminiOnce(ctx context.Context, client *http.Client, cfg *providers.ProviderConfig, apiKey, bodyStr string, isStream bool, projectID, modelName, baseURLOverride string) (*http.Response, error) {
 	body := []byte(bodyStr)
 	if projectID != "" {
 		// Body-inspecting tier resolution (upstream getModelUpstreamId): an
@@ -86,6 +138,9 @@ func ForwardGemini(ctx context.Context, client *http.Client, cfg *providers.Prov
 
 	// Build URL
 	baseURL := strings.TrimRight(cfg.BaseURL, "/")
+	if baseURLOverride != "" {
+		baseURL = strings.TrimRight(baseURLOverride, "/")
+	}
 	if idx := strings.Index(baseURL, "/v1beta/openai"); idx != -1 {
 		baseURL = baseURL[:idx]
 	} else if idx := strings.Index(baseURL, "/v1/"); idx != -1 {

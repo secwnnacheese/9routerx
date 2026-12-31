@@ -41,11 +41,16 @@ import (
 // Default fallback is read from version.json at init if not overridden.
 var CurrentVersion = "1.14.0"
 
-// DefaultUpdateURL is the primary remote version manifest URL.
-var DefaultUpdateURL = "https://raw.githubusercontent.com/yanstd888/9routerx/main/version.json"
+// DefaultUpdateURL is the primary remote version manifest URL. Empty in
+// this fork: the upstream channel would offer (and auto-update would
+// install) the upstream binary over this fork, silently dropping fork
+// fixes. CheckUpdate refuses an unconfigured channel; an operator may
+// still point UPDATE_URL/UPDATE_REPO at the fork's own releases.
+var DefaultUpdateURL = ""
 
 // DefaultGitHubRepo is the repository for GitHub Releases API fallback.
-var DefaultGitHubRepo = "yanstd888/9routerx"
+// Empty for the same reason as DefaultUpdateURL.
+var DefaultGitHubRepo = ""
 
 // pinnedManifestHost is the only host the manifest channel may ever be pointed
 // at, no matter what the environment says (anti-SSRF; see manifestURL). The

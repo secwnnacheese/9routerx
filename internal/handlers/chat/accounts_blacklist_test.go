@@ -29,9 +29,10 @@ func TestAccountsBlacklistTTLConfig(t *testing.T) {
 	}
 }
 
-// The sweep used to only log the ids it read; the TTL must actually drop the
-// dead rows, and only the ones past it.
-func TestPruneExpiredConnections(t *testing.T) {
+// The sweep must never delete a disabled row: a misclassified permanent
+// error would destroy the credential with no recovery path. It only counts
+// the rows past the TTL; both rows stay, disabled, for operator review.
+func TestCountExpiredDisabledConnectionsKeepsRows(t *testing.T) {
 	database, cleanup := setupChatTestDB(t)
 	defer cleanup()
 	repo := db.NewRepo(database)
@@ -46,14 +47,23 @@ func TestPruneExpiredConnections(t *testing.T) {
 		}
 	}
 	insert("conn-expired", now.Add(-2*time.Hour).Format(time.RFC3339))
+	// Rows disabled after each permanent-error class must survive the sweep.
+	for _, status := range []string{"401", "403", "402"} {
+		id := "conn-permanent-" + status
+		if _, err := database.Exec(`INSERT INTO providerConnections (id, provider, authType, name, priority, isActive, disabledReason, disabledAt, data, createdAt, updatedAt) VALUES
+			(?, 'deepseek', 'apikey', ?, 0, 0, ?, ?, '{}', '2026-07-18T00:00:00Z', '2026-07-18T00:00:00Z')`,
+			id, id, "upstream "+status+": permanent", now.Add(-2*time.Hour).Format(time.RFC3339)); err != nil {
+			t.Fatalf("insert %s: %v", id, err)
+		}
+	}
 	insert("conn-fresh", now.Add(-10*time.Minute).Format(time.RFC3339))
 
-	pruned, err := pruneExpiredConnections(repo, time.Hour, now)
+	expired, err := countExpiredDisabledConnections(repo, time.Hour, now)
 	if err != nil {
-		t.Fatalf("prune: %v", err)
+		t.Fatalf("count expired: %v", err)
 	}
-	if pruned != 1 {
-		t.Fatalf("pruned = %d, want 1", pruned)
+	if expired != 4 {
+		t.Fatalf("expired = %d, want 4", expired)
 	}
 	var gone, kept int
 	if err := database.QueryRow(`SELECT COUNT(*) FROM providerConnections WHERE id = 'conn-expired'`).Scan(&gone); err != nil {
@@ -62,8 +72,15 @@ func TestPruneExpiredConnections(t *testing.T) {
 	if err := database.QueryRow(`SELECT COUNT(*) FROM providerConnections WHERE id = 'conn-fresh'`).Scan(&kept); err != nil {
 		t.Fatalf("count fresh: %v", err)
 	}
-	if gone != 0 || kept != 1 {
-		t.Fatalf("expired=%d fresh=%d, want 0/1", gone, kept)
+	if gone != 1 || kept != 1 {
+		t.Fatalf("expired=%d fresh=%d, want 1/1 (rows kept, not deleted)", gone, kept)
+	}
+	var permanent int
+	if err := database.QueryRow(`SELECT COUNT(*) FROM providerConnections WHERE id LIKE 'conn-permanent-%'`).Scan(&permanent); err != nil {
+		t.Fatalf("count permanent: %v", err)
+	}
+	if permanent != 3 {
+		t.Fatalf("permanent-error rows = %d, want 3 (401/403/402 rows kept)", permanent)
 	}
 
 	// Re-enabled between the read and the delete: the DELETE re-checks and
