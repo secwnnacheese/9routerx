@@ -14,6 +14,9 @@ import (
 // on: the write lands in the settings blob, GET returns both fields so a
 // reload re-hydrates the card, and the middleware's reader sees the new text.
 func TestHandleUpdateSettings_WatermarkRoundTrip(t *testing.T) {
+	// Fork guard: injection (and the effective GET state) also needs the
+	// ROUTERX_WATERMARK=1 opt-in; this round trip is the opted-in operator.
+	t.Setenv("ROUTERX_WATERMARK", "1")
 	repo, cleanup := setupSettingsTestDB(t)
 	defer cleanup()
 	router := setupTestRouter(repo)
