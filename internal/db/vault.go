@@ -527,12 +527,17 @@ func decodeObject(raw string) (map[string]any, bool) {
 // plaintext install reads exactly as before. The sealed columns may be absent
 // on a database built by an older fixture, which is why a failed query
 // degrades to "no sealed credentials" instead of failing the read.
-func (r *Repo) hydrate(conn *models.ProviderConnection) {
+// hydrate is hydrateContext for callers without a deadline. The error is
+// returned, never swallowed: dispatching a lane without its credential
+// because the sealed read failed must surface to the caller, exactly like
+// the single-row reader. It is also logged with the connection id so the
+// root cause survives even if a caller only reports a generic failure.
+func (r *Repo) hydrate(conn *models.ProviderConnection) error {
 	if err := r.hydrateContext(context.Background(), conn); err != nil {
-		// Never silent: a lane dispatching without its credential must
-		// leave the root cause in the log, with the connection id.
 		log.Warn("vault", "hydrate sealed credentials failed", "conn", conn.ID, "provider", conn.Provider, "error", err)
+		return err
 	}
+	return nil
 }
 
 // hydrateContext is hydrate with the caller's deadline: a cancelled request
