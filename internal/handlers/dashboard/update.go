@@ -48,6 +48,15 @@ type UpdateCheckResponse struct {
 func (h *DashboardHandler) HandleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 	outcome := updateCheckFn(r.Context(), "dashboard")
 	info := outcome.Info
+	if !outcome.CheckEnabled && info != nil && info.HasUpdate {
+		// Fork default: update check off means no upstream banner, even
+		// when a stale cache (or a legacy enabled setting since turned
+		// off) still claims a newer upstream release. Copy before
+		// clearing: info is the engine cache, shared across requests.
+		cleared := *info
+		cleared.HasUpdate = false
+		info = &cleared
+	}
 	if info == nil {
 		// Never checked and the check is off (or the very first request raced
 		// the ticker): answer with the local version and no update claim rather
