@@ -398,8 +398,13 @@ func TestTestConnection_GrokCLISoftFailKeepsConnectionActive(t *testing.T) {
 	if body["valid"] != true {
 		t.Fatalf("402 must stay a soft success, got %v", body)
 	}
-	if body["error"] != oauthProbeConfigs["grok-cli"].softFailMessage[http.StatusPaymentRequired] {
-		t.Errorf("warning text = %v", body["error"])
+	// Fork: a soft-fail warning on a valid probe rides in "note", not
+	// "error" (error is reserved for invalid probes).
+	if body["note"] != oauthProbeConfigs["grok-cli"].softFailMessage[http.StatusPaymentRequired] {
+		t.Errorf("warning text = %v", body["note"])
+	}
+	if body["error"] != nil {
+		t.Errorf("soft success must not carry error, got %v", body["error"])
 	}
 	data := readConnectionData(t, repo, "conn-grok")
 	if data["testStatus"] != "active" {
