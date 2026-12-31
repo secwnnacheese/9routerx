@@ -42,10 +42,10 @@ func ForwardGemini(ctx context.Context, client *http.Client, cfg *providers.Prov
 	}
 	base := strings.TrimRight(cfg.BaseURL, "/")
 	var alt string
-	switch {
-	case base == antigravityDailyBaseURL:
+	switch base {
+	case antigravityDailyBaseURL:
 		alt = antigravityFallbackBaseURL
-	case base == antigravityDailyBaseURL+"/v1internal":
+	case antigravityDailyBaseURL + "/v1internal":
 		alt = antigravityFallbackBaseURL + "/v1internal"
 	default:
 		return resp, err
@@ -68,7 +68,7 @@ func ForwardGemini(ctx context.Context, client *http.Client, cfg *providers.Prov
 			return nil, err
 		}
 	}
-	return nil, fmt.Errorf("fallback host also failed (%v); original daily error: %w", fbErr, err)
+	return nil, fmt.Errorf("fallback host also failed (%s); original daily error: %w", fbErr.Error(), err)
 }
 
 // hostFallbackEligible reports whether a failed daily-host attempt may be
