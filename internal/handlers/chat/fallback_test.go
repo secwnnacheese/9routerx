@@ -44,6 +44,7 @@ func TestApplyTokenSavers_AllOff(t *testing.T) {
 }
 
 func TestApplyTokenSavers_RTKOnly(t *testing.T) {
+	t.Setenv("ROUTERX_RTK", "1") // fork: RTK needs explicit opt-in
 	h, cleanup := setupHandlerForForward(t)
 	defer cleanup()
 	h.TokenSaver.SetRTK(true)

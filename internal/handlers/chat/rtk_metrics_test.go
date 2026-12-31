@@ -19,6 +19,7 @@ import (
 )
 
 func TestRTKCompressionMetricsCalculationAndLog(t *testing.T) {
+	t.Setenv("ROUTERX_RTK", "1") // fork: RTK needs explicit opt-in
 	h, cleanup := setupHandlerForForward(t)
 	defer cleanup()
 	h.TokenSaver.SetRTK(true)
@@ -189,6 +190,7 @@ func TestUsageLogging_WithoutCompressionMetrics(t *testing.T) {
 }
 
 func TestTryForwardWithConnection_RTKEndToEnd(t *testing.T) {
+	t.Setenv("ROUTERX_RTK", "1") // fork: RTK needs explicit opt-in
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
