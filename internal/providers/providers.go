@@ -2857,7 +2857,7 @@ var KnownProviders = map[string]ProviderConfig{
 		AuthScheme: "bearer",
 	},
 	"gemini-cli": {
-		BaseURL:    "https://daily-cloudcode-pa.googleapis.com/v1internal",
+		BaseURL:    "https://daily-cloudcode-pa.googleapis.com", // fork: path /v1internal ditambah konstruksi request; suffix di sini membuat URL dobel
 		AuthHeader: "Authorization",
 		AuthScheme: "bearer",
 		Format:     "gemini-native",
