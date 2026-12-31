@@ -82,15 +82,14 @@ func isSecretMaterialRead(method, path string) bool {
 		return true
 	}
 	// AZ-05: content-bearing reads — stored prompt/response bodies, operational
-	// logs, audit/security trails, distilled memories and the usage export.
+	// logs, audit/security trails and the usage export.
 	switch {
 	case strings.HasPrefix(path, "/api/usage/request-details"),
 		path == "/api/usage/export",
 		strings.HasPrefix(path, "/api/translator/console-logs"),
 		path == "/api/audit" || strings.HasPrefix(path, "/api/audit/"),
 		path == "/api/security-log" || strings.HasPrefix(path, "/api/security-log/"),
-		path == "/api/security-logs" || strings.HasPrefix(path, "/api/security-logs/"),
-		strings.HasPrefix(path, "/api/sessions/memories"):
+		path == "/api/security-logs" || strings.HasPrefix(path, "/api/security-logs/"):
 		return true
 	}
 	return false

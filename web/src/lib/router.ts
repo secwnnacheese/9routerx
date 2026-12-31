@@ -204,7 +204,7 @@ const ROUTE_TO_TAB: Record<string, ActiveTab> = {
   '/dashboard/webexec': 'webexec',
   '/webexec': 'webexec',
 
-  // sessions: the stored web sessions and the memories distilled from them
+  // sessions: the stored web sessions (metadata only)
   '/dashboard/sessions': 'sessions',
   '/sessions': 'sessions',
 

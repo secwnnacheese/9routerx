@@ -5,8 +5,6 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/yanstd888/9routerx/internal/agentmemory"
-	"github.com/yanstd888/9routerx/internal/config"
 	"github.com/yanstd888/9routerx/internal/db"
 	"github.com/yanstd888/9routerx/internal/freeresilience"
 	"github.com/yanstd888/9routerx/internal/handlers/shared"
@@ -69,10 +67,6 @@ type DashboardHandler struct {
 	// Held here so the health panel reports what the chain would act on.
 	// Nil when the handler was built outside a boot.
 	FreeResilience *freeresilience.Tracker
-	// memory is the one agent-memory store this handler distills through.
-	// A store per request would give each request its own mutex, so two
-	// concurrent distills would read the same file and lose one update.
-	memory *agentmemory.Store
 }
 
 // NewDashboardHandler initializes a DashboardHandler with the provided Repo.
@@ -81,7 +75,6 @@ func NewDashboardHandler(repo *db.Repo, ts ...*shared.TokenSaverConfig) *Dashboa
 		Repo:              repo,
 		PrimaryProbeURL:   DefaultPrimaryProbeURL,
 		SecondaryProbeURL: DefaultSecondaryProbeURL,
-		memory:            agentmemory.Open(agentmemory.Path(config.ResolveDataDir())),
 	}
 	if len(ts) > 0 && ts[0] != nil {
 		h.TokenSaver = ts[0]
@@ -225,11 +218,8 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		r.Put("/webexec/{provider}/toggle", h.HandleToggleWebExec)
 		r.Post("/webexec/{provider}/test", h.HandleTestWebExec)
 
-		// Agent memory over the same session vault: list the stored sessions,
-		// read the distilled memories, and run a distill on request.
+		// Stored web sessions: metadata listing only, never session material.
 		r.Get("/sessions", h.HandleSessions)
-		r.Get("/sessions/memories", h.HandleSessionMemories)
-		r.Post("/sessions/distill", h.HandleDistillSessions)
 
 		// FASE 10.7 TLS stealth banner: the yellow compliance banner reads this
 		// on load and while the flag is on it cannot be dismissed.

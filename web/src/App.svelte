@@ -408,7 +408,7 @@
     },
     sessions: {
       title: 'Sessions',
-      description: 'Stored web sessions and the memories distilled from them — metadata only, never the session material',
+      description: 'Stored web sessions — metadata only, never the session material',
     },
     webhooks: {
       title: 'Webhooks',

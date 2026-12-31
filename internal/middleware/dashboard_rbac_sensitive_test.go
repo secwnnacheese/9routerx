@@ -59,7 +59,6 @@ func TestAccessTokenScopeMatrixSensitiveRoutes(t *testing.T) {
 		{http.MethodGet, "/api/translator/console-logs", false, false},
 		{http.MethodDelete, "/api/translator/console-logs", false, false},
 		{http.MethodGet, "/api/audit", false, false},
-		{http.MethodGet, "/api/sessions/memories", false, false},
 		{http.MethodGet, "/api/usage/export", false, false},
 		// AZ-06: side-effect GETs behave like writes for scope.
 		{http.MethodGet, "/api/oauth/autoclaw/authorize", true, false},
