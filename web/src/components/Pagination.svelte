@@ -2,7 +2,7 @@
 <script lang="ts">
   import { t } from '../lib/i18n.svelte'
   // Pagination for a paged list: the page label on the left, the prev/next
-  // pair on the right. Both lists on the jailbreak page used to carry this
+  // pair on the right. Lists using this used to carry this
   // markup twice, so a change to the button treatment had to be made twice.
   interface Props {
     page: number

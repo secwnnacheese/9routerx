@@ -268,28 +268,6 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	r.Post("/api/dashboard-tokens", dashH.HandleMintDashboardToken)
 	r.Delete("/api/dashboard-tokens/{id}", dashH.HandleRevokeDashboardToken)
 
-	// Jailbreak: agent prompt presets + per-model binding. Registered here and in
-	// dashboard.RegisterRoutes (a tests-only table); a route added there alone
-	// 404s on the real server — the same trap as the per-node limits pair.
-	r.Get("/api/jailbreak", dashH.HandleGetJailbreak)
-	r.Put("/api/jailbreak", dashH.HandlePutJailbreak)
-	r.Get("/api/jailbreak/presets", dashH.HandleListJailbreakPresets)
-	r.Put("/api/jailbreak/presets", dashH.HandlePutJailbreakPreset)
-	r.Delete("/api/jailbreak/presets/{id}", dashH.HandleDeleteJailbreakPreset)
-	r.Post("/api/jailbreak/presets/{id}/duplicate", dashH.HandleDuplicateJailbreakPreset)
-	r.Get("/api/jailbreak/models", dashH.HandleListJailbreakModels)
-	r.Get("/api/jailbreak/models/catalog", dashH.HandleJailbreakModelCatalog)
-	r.Put("/api/jailbreak/models", dashH.HandleSetJailbreakModel)
-	r.Delete("/api/jailbreak/models", dashH.HandleDeleteJailbreakModel)
-	r.Get("/api/jailbreak/excludes", dashH.HandleGetJailbreakExcludes)
-	r.Put("/api/jailbreak/excludes", dashH.HandlePutJailbreakExcludes)
-	r.Post("/api/jailbreak/import", dashH.HandleImportJailbreak)
-	r.Post("/api/jailbreak/resolve", dashH.HandleExplainJailbreak)
-	r.Get("/api/jailbreak/usage", dashH.HandleJailbreakUsage)
-	r.Post("/api/jailbreak/preview", dashH.HandlePreviewJailbreak)
-	r.Put("/api/jailbreak/presets/order", dashH.HandleReorderJailbreakPresets)
-	r.Post("/api/jailbreak/presets/upload", dashH.HandleUploadJailbreakPreset)
-
 	r.Get("/api/provider-nodes", dashH.HandleGetProviderNodes)
 	r.Post("/api/provider-nodes", dashH.HandleCreateProviderNode)
 	r.Put("/api/provider-nodes/{id}", dashH.HandleUpdateProviderNode)
@@ -357,8 +335,8 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	r.Put("/api/keys/{id}/models", dashH.HandleSetApiKeyModels)
 	// FASE 10.3 per-key model visibility. Registered here as well as in
 	// dashboard.RegisterRoutes (the tests-only table) because a route added
-	// there alone 404s on the real server — the same trap as the jailbreak and
-	// teams pairs above. The SPA's ApiKeyPolicyModal calls both, so a missing
+	// there alone 404s on the real server — the same trap as the teams
+	// pair above. The SPA's ApiKeyPolicyModal calls both, so a missing
 	// registration turned the visibility toggle into a silent no-op.
 	r.Get("/api/keys/{id}/hidden-models", dashH.HandleGetApiKeyHiddenModels)
 	r.Put("/api/keys/{id}/hidden-models", dashH.HandleSetApiKeyHiddenModels)

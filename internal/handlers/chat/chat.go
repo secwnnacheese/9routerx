@@ -322,12 +322,11 @@ func (h *ChatHandler) handleSingleModel(ctx context.Context, w http.ResponseWrit
 		handlerutil.WriteJSONError(cw, http.StatusBadRequest, "failed to parse request body")
 		return
 	}
-	// The client's model id is the jailbreak key; rewrite the body to the
-	// resolved upstream model first, then inject against the original id.
+	// Rewrite the body to the resolved upstream model; requestedModel keeps
+	// the client's original id for the free fallback chain.
 	requestedModel, _ := upstreamBody["model"].(string)
 	upstreamBody["model"] = h.wireModelForNode(modelInfo.Provider, modelInfo.Model)
 	repairToolCallIDsInMap(upstreamBody)
-	ctx = h.applyJailbreak(ctx, upstreamBody, requestedModel, jailbreakLegIDs(modelInfo.Provider, modelInfo.Model)...)
 	upstreamJSON, err := json.Marshal(upstreamBody)
 	if err != nil {
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, "failed to marshal upstream request")
@@ -356,7 +355,7 @@ func (h *ChatHandler) handleSingleModel(ctx context.Context, w http.ResponseWrit
 		// exhausted, so a free-tier refusal here is a provider-level
 		// condition. Walk the healthy free providers that serve the same
 		// model. `body` is the client's pristine bytes, so each candidate
-		// gets its own model rewrite and jailbreak resolution.
+		// gets its own model rewrite.
 		if !handlerutil.IsProbeContext(ctx) && h.freeChainArmed(modelInfo.Provider) {
 			if chainErr := h.runFreeFallbackChain(ctx, cw, body, modelInfo.Provider, modelInfo.Model, requestedModel, isStream, translateResponse, "/v1/chat/completions", result); chainErr == nil {
 				return
@@ -556,7 +555,7 @@ func (h *ChatHandler) HandleMessages(w http.ResponseWriter, r *http.Request) {
 func (h *ChatHandler) handleMessagesSingleModel(ctx context.Context, w http.ResponseWriter, translatedReq map[string]any, modelInfo *ModelInfo, isStream bool, translateResponse bool) {
 	cw := newCommittedResponseWriter(w)
 	// Pristine snapshot for the free fallback chain, taken before the model
-	// rewrite and the jailbreak injection mutate the map below. Only armed
+	// rewrite mutates the map below. Only armed
 	// when the chain could actually run for this provider, so the common
 	// paid-provider turn pays nothing for it.
 	var chainSource []byte
@@ -565,11 +564,10 @@ func (h *ChatHandler) handleMessagesSingleModel(ctx context.Context, w http.Resp
 			chainSource = raw
 		}
 	}
-	// The client's model id is the jailbreak key; rewrite the body to the
-	// resolved upstream model first, then inject against the original id.
+	// Rewrite the body to the resolved upstream model; requestedModel keeps
+	// the client's original id for the free fallback chain.
 	requestedModel, _ := translatedReq["model"].(string)
 	translatedReq["model"] = h.wireModelForNode(modelInfo.Provider, modelInfo.Model)
-	ctx = h.applyJailbreak(ctx, translatedReq, requestedModel, jailbreakLegIDs(modelInfo.Provider, modelInfo.Model)...)
 	finalBody, err := json.Marshal(translatedReq)
 	if err != nil {
 		handlerutil.WriteJSONError(cw, http.StatusInternalServerError, "failed to marshal translated request")

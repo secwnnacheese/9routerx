@@ -16,7 +16,6 @@ func TestNilBodyDoesNotPanic(t *testing.T) {
 		name string
 		fn   func([]byte) any
 	}{
-		{"ApplyGeminiSafetySettings", func(b []byte) any { out, _ := ApplyGeminiSafetySettings(b); return out }},
 		{"ConcealFingerprintTools", func(b []byte) any { out, _ := ConcealFingerprintTools(b); return out }},
 		{"ConcealOpenCodeV2FingerprintTools", func(b []byte) any {
 			out, _ := ConcealOpenCodeV2FingerprintTools(b, true, true)
@@ -90,7 +89,6 @@ func FuzzTranslatorEntrypoints(f *testing.F) {
 		run("ApplyFingerprintSystemPrompt", func() { _ = ApplyFingerprintSystemPrompt(body) })
 		run("DedupeToolsDeepSeek", func() { _ = DedupeToolsDeepSeek(body, "deepseek-v4") })
 		run("UnwrapClineEnvelope", func() { _ = UnwrapClineEnvelope(body) })
-		run("ApplyGeminiSafetySettings", func() { _, _ = ApplyGeminiSafetySettings(body) })
 		run("SanitizeOpenAITools", func() { _, _ = SanitizeOpenAITools(body) })
 		run("FitToolNames", func() { _, _ = FitToolNames(body) })
 		run("ConcealFingerprintTools", func() { _, _ = ConcealFingerprintTools(body) })

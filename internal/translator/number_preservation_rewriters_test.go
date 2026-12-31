@@ -13,20 +13,6 @@ import (
 // rewriter does not touch and asserts the exact numeric form survives, so a
 // re-encode as a JSON string would fail too.
 
-func TestApplyGeminiSafetySettingsPreservesLargeIntegers(t *testing.T) {
-	body := []byte(`{"contents":[],"trace":{"span_id":` + bigID + `}}`)
-	out, err := ApplyGeminiSafetySettings(body)
-	if err != nil {
-		t.Fatalf("ApplyGeminiSafetySettings error: %v", err)
-	}
-	if !strings.Contains(string(out), `"safetySettings"`) {
-		t.Fatalf("safetySettings not added: %s", out)
-	}
-	if !strings.Contains(string(out), `"span_id":`+bigID) {
-		t.Fatalf("large integer lost precision: %s", out)
-	}
-}
-
 func TestDedupeToolsDeepSeekPreservesLargeIntegers(t *testing.T) {
 	body := []byte(`{"tools":[{"name":"lookup"},{"name":"lookup"}],"trace":{"span_id":` + bigID + `}}`)
 	out := DedupeToolsDeepSeek(body, "deepseek-chat")

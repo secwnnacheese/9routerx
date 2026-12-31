@@ -7,7 +7,6 @@
 ## Verified already safe (no change)
 
 - `internal/handlers/chat/combo_fusion.go`: the worker send and the collector receive already select on `ctx.Done()`.
-- `internal/handlers/dashboard/jailbreak_import.go`: the semaphore release and `wg.Done()` are deferred, so a recovered panic cannot strand `wg.Wait()`.
 - `internal/handlers/chat/usage_writer.go`: left untouched as specified; its inline `defer RecoverWorker` pattern cannot hang another goroutine.
 
 ## Verification

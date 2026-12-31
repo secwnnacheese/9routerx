@@ -42,7 +42,6 @@ func TestAccessTokenScopeMatrixSensitiveRoutes(t *testing.T) {
 		{http.MethodGet, "/headroom/status", true, true},
 		{http.MethodGet, "/headroom/proxy/dashboard", false, false},
 		{http.MethodPost, "/api/proxy-pools/vercel-deploy", false, false},
-		{http.MethodPost, "/api/jailbreak/import", false, false},
 		// M-05: dashboard-triggered outbound fetch/proxy surfaces.
 		{http.MethodPost, "/api/settings/proxy-test", false, false},
 		{http.MethodGet, "/api/providers/suggested-models", false, false},

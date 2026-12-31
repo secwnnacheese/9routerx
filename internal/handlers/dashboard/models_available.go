@@ -11,7 +11,6 @@ import (
 // HandleAvailableModels serves the dashboard's providers-overview summary: how
 // many models the gateway can call right now. GET /api/models/available.
 //
-// It lives in the dashboard group for the same reason HandleJailbreakModelCatalog
 // does: GET /api/models sits behind RequireApiKey, and the SPA sends a session
 // cookie rather than an engine key. Calling the engine route from the dashboard
 // answered 401, which the client's unauthorized handler treated as an expired

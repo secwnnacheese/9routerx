@@ -8,6 +8,13 @@ import (
 	"github.com/yanstd888/9routerx/internal/resilience"
 )
 
+func newTestRepo(t *testing.T) *db.Repo {
+	t.Helper()
+	database, cleanup := setupChatTestDB(t)
+	t.Cleanup(cleanup)
+	return db.NewRepo(database)
+}
+
 // TestAdmissionDefaultsMatchDB keeps the two default pairs equal: db cannot
 // import resilience (and vice versa), so the literals live in both packages.
 func TestAdmissionDefaultsMatchDB(t *testing.T) {

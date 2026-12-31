@@ -151,8 +151,7 @@ func upstreamErrorParts(err error) (int, []byte) {
 
 // runFreeFallbackChain walks the free fallback chain for a request whose
 // primary provider failed. body is the PRISTINE client request (pre model
-// rewrite, pre jailbreak), so each candidate gets its own rewrite and its own
-// injection. Returns nil when a candidate served the response (headers are
+// rewrite), so each candidate gets its own rewrite. Returns nil when a candidate served the response (headers are
 // already on the writer); otherwise it returns origErr unchanged — the client
 // hears about the provider it actually asked for, with the chain's progress
 // in the log and in x-9routerx-fallback-chain.
@@ -201,14 +200,14 @@ func (h *ChatHandler) runFreeFallbackChain(
 			cw.Header().Set(HeaderFallbackPaid, cand)
 		}
 		// Pristine body per candidate: the client's model id back, rewritten
-		// for this provider's wire, jailbreak resolved for this leg.
+		// for this provider's wire.
 		var attemptBody map[string]any
 		if err := json.Unmarshal(body, &attemptBody); err != nil {
 			return false
 		}
 		attemptBody["model"] = h.wireModelForNode(cand, model)
 		repairToolCallIDsInMap(attemptBody)
-		attemptCtx := h.applyJailbreak(ctx, attemptBody, requestedModel, jailbreakLegIDs(cand, model)...)
+		attemptCtx := ctx
 		upstreamJSON, err := json.Marshal(attemptBody)
 		if err != nil {
 			return false

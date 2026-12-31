@@ -42,19 +42,8 @@ export const ALWAYS_VISIBLE_NAV_IDS: readonly string[] = ['settings']
 
 /** The Plans entry, shared with NAV_GROUPS and the Settings toggle. */
 const PLANS_LINK: NavLink = { kind: 'link', id: 'plans', label: 'Plans', icon: 'workspace_premium' }
-/**
- * The entries a deployment hides out of the box. Everything else the sidebar
- * draws is visible until an operator turns it off; these are the exceptions, and
- * the Settings panel offers every entry — hideable or not — for arrangement.
- *
- * Jailbreak is here on purpose: it rewrites outbound request bodies, so it is
- * an advanced surface. The `advanced` preset (NAV_PRESETS below) reveals it
- * alongside Plans, and an operator can also reveal it by hand in Settings.
- */
-export const DEFAULT_HIDDEN_NAV_ENTRIES: NavLink[] = [
-  PLANS_LINK,
-  { kind: 'link', id: 'jailbreak', label: 'Persona', icon: 'masks' },
-]
+/** The entries a deployment hides out of the box. */
+export const DEFAULT_HIDDEN_NAV_ENTRIES: NavLink[] = [PLANS_LINK]
 
 /**
  * What a deployment that never saved a hide list hides. Only an absent or
@@ -90,7 +79,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { kind: 'link', id: 'security', label: 'Security', icon: 'shield_lock' },
       { kind: 'link', id: 'security-log', label: 'Security Log', icon: 'security' },
       { kind: 'link', id: 'audit-log', label: 'Audit Log', icon: 'history' },
-      { kind: 'link', id: 'jailbreak', label: 'Persona', icon: 'masks' },
       { kind: 'link', id: 'free-tier', label: 'Free Tier', icon: 'redeem' },
       // The sidebar's icon names are Material Symbols glyphs; 'language' is
       // the globe this entry wants.

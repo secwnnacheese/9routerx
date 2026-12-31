@@ -21,7 +21,7 @@ import (
 //
 // Both routes existed only in that tests-only table, so the live gateway
 // answered "404 page not found" to GET and PUT /api/keys/{id}/hidden-models —
-// the exact failure shape the teams and jailbreak pairs documented above, and
+// the exact failure shape the teams pair documented above, and
 // one that turns the dashboard's visibility toggle into a silent no-op while
 // the package-internal tests stay green.
 func TestSetupServerRouter_HiddenModelsRoutesAreLive(t *testing.T) {

@@ -229,10 +229,6 @@ internal/db/guardrails.go
 internal/db/guardrails_test.go
 internal/db/health.go
 internal/db/health_test.go
-internal/db/jailbreak.go
-internal/db/jailbreak_keywords.go
-internal/db/jailbreak_keywords_test.go
-internal/db/jailbreak_test.go
 internal/db/leases.go
 internal/db/leases_test.go
 internal/db/modelaccess.go
@@ -418,8 +414,6 @@ internal/handlers/chat/hidden_models_gate_test.go
 internal/handlers/chat/iflow_handler_test.go
 internal/handlers/chat/image_prefetch_wiring.go
 internal/handlers/chat/image_prefetch_wiring_test.go
-internal/handlers/chat/jailbreak.go
-internal/handlers/chat/jailbreak_test.go
 internal/handlers/chat/kimchi_handler_test.go
 internal/handlers/chat/kiro_handler_test.go
 internal/handlers/chat/kiro_token_test.go
@@ -614,10 +608,6 @@ internal/handlers/dashboard/github_catalog.go
 internal/handlers/dashboard/github_catalog_test.go
 internal/handlers/dashboard/guardrails.go
 internal/handlers/dashboard/guardrails_test.go
-internal/handlers/dashboard/jailbreak_handler.go
-internal/handlers/dashboard/jailbreak_handler_test.go
-internal/handlers/dashboard/jailbreak_import.go
-internal/handlers/dashboard/jailbreak_import_test.go
 internal/handlers/dashboard/kimchi_dual_auth_test.go
 internal/handlers/dashboard/main_test.go
 internal/handlers/dashboard/model_caps.go
@@ -731,7 +721,6 @@ internal/handlers/dashboard/webexec_test.go
 internal/handlers/dashboard/zed_catalog.go
 internal/handlers/guardrail_audit.go
 internal/handlers/hidden_models_prod_routes_test.go
-internal/handlers/jailbreak_prod_routes_test.go
 internal/handlers/mcp_prod_route_test.go
 internal/handlers/media/antigravity_image.go
 internal/handlers/media/antigravity_image_test.go
@@ -951,7 +940,6 @@ internal/integration/gemini_tool_id_178_test.go
 internal/integration/gemini_web_test.go
 internal/integration/guardrails_test.go
 internal/integration/harness_test.go
-internal/integration/jailbreak_routes_test.go
 internal/integration/key_access_media_test.go
 internal/integration/key_policy_routing_test.go
 internal/integration/keys_access_test.go
@@ -1674,7 +1662,6 @@ internal/translator/image_prefetch_parallel_test.go
 internal/translator/image_prefetch_test.go
 internal/translator/image_prefetch_verify_gaps_test.go
 internal/translator/image_prefetch_wiring_test.go
-internal/translator/jailbreak_ctx.go
 internal/translator/json_guard.go
 internal/translator/json_guard_test.go
 internal/translator/json_number.go
@@ -1864,7 +1851,6 @@ web/src/components/ConnectionsView.svelte
 web/src/components/ConsoleLogStream.svelte
 web/src/components/EndpointView.svelte
 web/src/components/FreeTierView.svelte
-web/src/components/JailbreakView.svelte
 web/src/components/KeywordRules.svelte
 web/src/components/LoginView.svelte
 web/src/components/NotificationBell.svelte
@@ -2016,8 +2002,6 @@ web/src/lib/hermesRoles.test.ts
 web/src/lib/hermesRoles.ts
 web/src/lib/i18n.svelte.ts
 web/src/lib/icon-font-budget.test.ts
-web/src/lib/jailbreakKeywords.test.ts
-web/src/lib/jailbreakKeywords.ts
 web/src/lib/modelDeprecations.svelte.ts
 web/src/lib/modelSearchFilter.test.ts
 web/src/lib/modelSearchFilter.ts

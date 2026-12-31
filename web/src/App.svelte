@@ -396,7 +396,6 @@
       description: 'Compliance trail of dashboard mutations — who changed what, and when',
     },
     plans: { title: 'Plans', description: 'Per-key quota plans and policy resolution' },
-    jailbreak: { title: 'Persona', description: 'Per-model system-prompt injection and Gemini safety bypass' },
     'free-tier': {
       title: 'Free Tier',
       description: 'Curated catalog of provider free tiers, with terms-of-service notes',
@@ -779,8 +778,6 @@
               <AuditLogView />
             {:else if activeTab === 'plans'}
               <LazyView load={() => import('./components/plans/PlansView.svelte')} />
-            {:else if activeTab === 'jailbreak'}
-              <LazyView load={() => import('./components/JailbreakView.svelte')} />
             {:else if activeTab === 'free-tier'}
               <FreeTierView />
             {:else if activeTab === 'webexec'}

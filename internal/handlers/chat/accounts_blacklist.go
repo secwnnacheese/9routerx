@@ -57,7 +57,7 @@ func keysAutopruneTTL() time.Duration {
 }
 
 // keysAutopruneSweepOnce guards the sweep so the multiple construction sites
-// for ChatHandler (router + jailbreak handler) do not each spawn their own
+// for ChatHandler do not each spawn their own
 // never-ending ticker goroutine. A second call is a no-op: the first caller's
 // context — `shutdown.Context()` — is the one that lives for the process.
 var keysAutopruneSweepOnce sync.Once

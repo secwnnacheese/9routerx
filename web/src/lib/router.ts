@@ -29,7 +29,6 @@ export type ActiveTab =
   | 'security-log'
   | 'audit-log'
   | 'plans'
-  | 'jailbreak'
   | 'free-tier'
   | 'webexec'
   | 'sessions'
@@ -63,7 +62,6 @@ export const TAB_ROUTES: Record<ActiveTab, string> = {
   'security-log': '/dashboard/security-log',
   'audit-log': '/dashboard/audit-log',
   plans: '/dashboard/plans',
-  jailbreak: '/dashboard/jailbreak',
   'free-tier': '/dashboard/free-tier',
   webexec: '/dashboard/webexec',
   sessions: '/dashboard/sessions',
@@ -193,8 +191,6 @@ const ROUTE_TO_TAB: Record<string, ActiveTab> = {
   // plans: reusable policy templates the API keys inherit from (F-3)
   '/dashboard/plans': 'plans',
   '/plans': 'plans',
-  '/dashboard/jailbreak': 'jailbreak',
-  '/jailbreak': 'jailbreak',
 
   // free tier: curated catalog of the providers' free tiers
   '/dashboard/free-tier': 'free-tier',

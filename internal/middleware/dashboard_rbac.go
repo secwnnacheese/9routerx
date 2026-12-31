@@ -146,11 +146,7 @@ func isAdminOnlyRoute(method, path string) bool {
 		(strings.HasSuffix(path, "/import") || strings.HasSuffix(path, "/bulk-import") || strings.HasSuffix(path, "/auto-import")) {
 		return true
 	}
-	// M-01: jailbreak import fetches remote content, proxy-pool deploy writes a
-	// relay carrying stored credentials.
-	if path == "/api/jailbreak/import" || path == "/api/jailbreak/upload" {
-		return true
-	}
+	// M-01: proxy-pool deploy writes a relay carrying stored credentials.
 	if strings.HasPrefix(path, "/api/proxy-pools/") && strings.HasSuffix(path, "-deploy") {
 		return true
 	}

@@ -244,26 +244,3 @@ func TestArenaRefusesCrossOriginRedirect(t *testing.T) {
 		t.Fatalf("the arena followed a redirect to another origin %d time(s)", got)
 	}
 }
-
-// F-b20a989d31 and X-a0422ec815: the jailbreak import dial guard treats
-// 0.0.0.0/8 and other special-purpose ranges as public, and IPv6 transition
-// addresses are judged by their wrapper instead of the IPv4 they carry.
-func TestJailbreakImportGuardRejectsSpecialPurposeRanges(t *testing.T) {
-	imp := newJailbreakImporter()
-	imp.allowPrivate = false
-	for _, address := range []string{
-		"0.1.2.3:80",              // 0.0.0.0/8, routed to the local host on Linux
-		"198.18.0.1:80",           // RFC2544 benchmark
-		"192.0.0.192:80",          // Oracle Cloud metadata
-		"192.88.99.1:80",          // deprecated 6to4 relay anycast
-		"[64:ff9b::a9fe:a9fe]:80", // NAT64-wrapped 169.254.169.254
-		"[2002:a9fe:a9fe::1]:80",  // 6to4-wrapped 169.254.169.254
-	} {
-		if err := imp.dialControl("tcp", address, nil); err == nil {
-			t.Errorf("dialControl accepted %s", address)
-		}
-	}
-	if err := imp.dialControl("tcp", "8.8.8.8:443", nil); err != nil {
-		t.Errorf("dialControl refused a public address: %v", err)
-	}
-}
