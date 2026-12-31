@@ -6,6 +6,8 @@ import {
   probeOutcomeFrom,
   probeOutcomeFromError,
   reconcileProbeStatuses,
+  supportsChatProbe,
+  chatProbeLabel,
   testingStatus,
   UNSUPPORTED_MESSAGE,
   type ProbeStatus
@@ -164,5 +166,34 @@ describe('reconcileProbeStatuses', () => {
 
   test('an empty map stays empty', () => {
     expect(reconcileProbeStatuses({}, conns)).toEqual({})
+  })
+})
+
+describe('chat probe opt-in', () => {
+  test('only the Cloud Code lane offers it', () => {
+    expect(supportsChatProbe('antigravity')).toBe(true)
+    expect(supportsChatProbe('gemini-cli')).toBe(true)
+    expect(supportsChatProbe('github')).toBe(false)
+    expect(supportsChatProbe('claude')).toBe(false)
+  })
+
+  test('label names the serving provider, model and host', () => {
+    const label = chatProbeLabel({
+      valid: true,
+      chatTested: true,
+      servingProvider: 'antigravity',
+      probeModel: 'gemini-3.7-flash-low',
+      probeHost: 'daily-cloudcode-pa.googleapis.com'
+    })
+    expect(label).toContain('antigravity')
+    expect(label).toContain('gemini-3.7-flash-low')
+    expect(label).toContain('other models not tested')
+  })
+
+  test('an auth-only answer never reads as a chat pass', () => {
+    expect(chatProbeLabel({ valid: true, chatTested: false })).toBe('Chat not tested')
+    expect(
+      chatProbeLabel({ valid: false, chatTested: true, servingProvider: 'antigravity', error: 'HTTP 429' })
+    ).toContain('Chat failed')
   })
 })
