@@ -4,6 +4,7 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"os"
 
 	"github.com/yanstd888/9routerx/internal/providers"
 )
@@ -190,7 +191,9 @@ func (s *MCPServer) toolGetSettings(ctx context.Context) (any, *jsonrpcError) {
 		return nil, s.toolError(err)
 	}
 	return map[string]any{
-		"rtkEnabled":           settings.RTKEnabled,
+		// Effective state, matching GET /api/settings: a legacy stored
+		// true does not compress without the ROUTERX_RTK=1 opt-in.
+		"rtkEnabled":           settings.RTKEnabled && os.Getenv("ROUTERX_RTK") == "1",
 		"cavemanEnabled":       settings.CavemanEnabled,
 		"semanticCacheEnabled": settings.SemanticCacheEnabled,
 		"autoUpdate":           settings.AutoUpdate,

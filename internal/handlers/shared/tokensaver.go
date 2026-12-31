@@ -2,6 +2,7 @@
 package shared
 
 import (
+	"os"
 	"sync"
 
 	"github.com/yanstd888/9routerx/internal/db"
@@ -95,11 +96,23 @@ func NewTokenSaverConfig(rtk, caveman, ponytail bool) *TokenSaverConfig {
 	}
 }
 
-// RTKEnabled reports whether RTK input compression is on.
+// RTKOptedIn reports the operator's explicit RTK opt-in. Fork migration
+// guard, mirroring the watermark guard: a settings blob written by upstream
+// carries rtkEnabled:true as the shipped default, indistinguishable from an
+// explicit operator choice, so payload compression also needs
+// ROUTERX_RTK=1 in the service environment. Without it a migrated database
+// can never start compressing payloads the operator did not ask to compress.
+func RTKOptedIn() bool {
+	return os.Getenv("ROUTERX_RTK") == "1"
+}
+
+// RTKEnabled reports whether RTK input compression is effectively on: the
+// stored/configured toggle AND the ROUTERX_RTK=1 opt-in. Every compression
+// path reads this, so the guard cannot be bypassed by a stored legacy true.
 func (c *TokenSaverConfig) RTKEnabled() bool {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	return c.rtkEnabled
+	return c.rtkEnabled && RTKOptedIn()
 }
 
 // SetRTK toggles RTK input compression.
@@ -295,11 +308,12 @@ func (c *TokenSaverConfig) SetSemanticCache(v bool) {
 	c.semanticCacheEnabled = v
 }
 
-// Snapshot returns all current values.
+// Snapshot returns all current values. RTK is the effective state (stored
+// toggle AND the ROUTERX_RTK=1 opt-in), matching RTKEnabled.
 func (c *TokenSaverConfig) Snapshot() (rtk, caveman, ponytail bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	return c.rtkEnabled, c.cavemanEnabled, c.ponytailEnabled
+	return c.rtkEnabled && RTKOptedIn(), c.cavemanEnabled, c.ponytailEnabled
 }
 
 // RTKConfig returns the current RTKConfig snapshot.

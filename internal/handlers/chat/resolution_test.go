@@ -30,6 +30,7 @@ func TestNewChatHandler_DefaultsAllOff(t *testing.T) {
 }
 
 func TestNewChatHandler_WithConfig(t *testing.T) {
+	t.Setenv("ROUTERX_RTK", "1") // fork: compression needs the explicit opt-in
 	database, cleanup := setupChatTestDB(t)
 	defer cleanup()
 	repo := db.NewRepo(database)

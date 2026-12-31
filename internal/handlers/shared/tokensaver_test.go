@@ -6,6 +6,7 @@ import (
 )
 
 func TestNewTokenSaverConfig(t *testing.T) {
+	t.Setenv("ROUTERX_RTK", "1") // fork: compression needs the explicit opt-in
 	c := NewTokenSaverConfig(false, false, false)
 	if c.RTKEnabled() || c.CavemanEnabled() || c.PonytailEnabled() {
 		t.Error("expected all false")
@@ -27,6 +28,7 @@ func TestNewTokenSaverConfig(t *testing.T) {
 }
 
 func TestSetRTK(t *testing.T) {
+	t.Setenv("ROUTERX_RTK", "1") // fork: compression needs the explicit opt-in
 	c := NewTokenSaverConfig(false, false, false)
 	if c.RTKEnabled() {
 		t.Error("expected initial false")
@@ -95,6 +97,7 @@ func TestSetADHD(t *testing.T) {
 }
 
 func TestSnapshot(t *testing.T) {
+	t.Setenv("ROUTERX_RTK", "1") // fork: compression needs the explicit opt-in
 	c := NewTokenSaverConfig(true, false, true)
 	rtk, caveman, ponytail := c.Snapshot()
 	if rtk != true {
@@ -109,6 +112,7 @@ func TestSnapshot(t *testing.T) {
 }
 
 func TestSetAll(t *testing.T) {
+	t.Setenv("ROUTERX_RTK", "1") // fork: compression needs the explicit opt-in
 	c := NewTokenSaverConfig(false, false, false)
 	c.SetAll(true, true, false)
 	rtk, caveman, ponytail := c.Snapshot()

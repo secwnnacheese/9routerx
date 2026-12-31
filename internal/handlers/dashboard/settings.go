@@ -814,6 +814,13 @@ func sanitizeSettings(raw map[string]any) map[string]any {
 	if stored, ok := out["watermarkEnabled"].(bool); ok && stored && os.Getenv("ROUTERX_WATERMARK") != "1" {
 		out["watermarkEnabled"] = false
 	}
+	// Fork: same effective-state reporting for RTK compression. A migrated
+	// blob may carry rtkEnabled:true as the upstream default while
+	// compression stays off without ROUTERX_RTK=1 (shared.RTKEnabled);
+	// showing ON would mislead the operator.
+	if stored, ok := out["rtkEnabled"].(bool); ok && stored && os.Getenv("ROUTERX_RTK") != "1" {
+		out["rtkEnabled"] = false
+	}
 	sanitizeNavVisibility(out)
 	sanitizeDisplayCurrency(out)
 	out["hasPassword"] = hasPassword
