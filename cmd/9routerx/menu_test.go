@@ -3,13 +3,10 @@ package main
 
 import (
 	"bufio"
-	"bytes"
 	"errors"
 	"flag"
 	"fmt"
 	"net"
-	"os"
-	"os/exec"
 	"reflect"
 	"strconv"
 	"strings"
@@ -18,8 +15,6 @@ import (
 
 	"github.com/charmbracelet/bubbletea"
 	"github.com/urfave/cli/v2"
-
-	"github.com/yanstd888/9routerx/internal/proc"
 )
 
 func TestParseChoice(t *testing.T) {
@@ -28,7 +23,6 @@ func TestParseChoice(t *testing.T) {
 		"\n":      "1",
 		"1\n":     "1",
 		"3":       "3",
-		"6\n":     "6",
 		" 5 \n":   "5",
 		"0\n":     "0",
 		"q\n":     "0",
@@ -54,96 +48,6 @@ func TestReadChoiceEOFIsNotABlankLine(t *testing.T) {
 	// A line with no trailing newline still carries the operator's input.
 	if line, ok := readChoice(bufio.NewReader(strings.NewReader("3"))); !ok || line != "3" {
 		t.Errorf("readChoice(\"3\" at EOF) = (%q, %v), want (3, true)", line, ok)
-	}
-}
-
-func TestTrayBinaryName(t *testing.T) {
-	name := trayBinaryName()
-	if !strings.HasSuffix(name, "-tray") {
-		t.Errorf("expected tray binary name to end with -tray, got %q", name)
-	}
-}
-
-// TestConfigureTrayCmdDetaches: the tray outlives the terminal that started it,
-// so it must run in its own session (proc.Detached) and must not inherit that
-// terminal's stdout/stderr handles.
-func TestConfigureTrayCmdDetaches(t *testing.T) {
-	cmd := exec.Command("tray-under-test")
-	var trayLog bytes.Buffer
-	configureTrayCmd(cmd, &trayLog)
-
-	if cmd.SysProcAttr == nil {
-		t.Fatal("tray command has no SysProcAttr: the child stays in this terminal's session")
-	}
-	if want := proc.Detached(); !reflect.DeepEqual(cmd.SysProcAttr, want) {
-		t.Errorf("SysProcAttr = %+v, want proc.Detached() = %+v", cmd.SysProcAttr, want)
-	}
-	if cmd.Stdin != nil {
-		t.Errorf("Stdin = %v, want nil (no inherited terminal input)", cmd.Stdin)
-	}
-	if cmd.Stdout != &trayLog || cmd.Stderr != &trayLog {
-		t.Errorf("Stdout/Stderr = %v/%v, want both the tray log", cmd.Stdout, cmd.Stderr)
-	}
-	if cmd.Stdout == os.Stdout || cmd.Stdout == os.Stderr || cmd.Stderr == os.Stdout || cmd.Stderr == os.Stderr {
-		t.Error("tray still inherits the parent's terminal stdout/stderr")
-	}
-
-	// With no log file both streams go to the null device (exec's nil writer)
-	// rather than back to the terminal.
-	bare := exec.Command("tray-under-test")
-	configureTrayCmd(bare, nil)
-	if bare.Stdout != nil || bare.Stderr != nil {
-		t.Errorf("Stdout/Stderr = %v/%v without a log, want nil (null device)", bare.Stdout, bare.Stderr)
-	}
-}
-
-// TestOpenTrayLogRejectsNonRegularPath: a FIFO or other non-regular file at the
-// log path must not be opened for writing (a write-only FIFO open can block
-// forever); the caller falls back to the null device.
-func TestOpenTrayLogRejectsNonRegularPath(t *testing.T) {
-	t.Setenv("DATA_DIR", t.TempDir())
-	f, err := openTrayLog()
-	if err != nil {
-		t.Fatalf("openTrayLog() = %v", err)
-	}
-	_ = f.Close()
-	path := trayLogPath()
-	if err := os.Remove(path); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(path, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if f, err := openTrayLog(); err == nil {
-		_ = f.Close()
-		t.Fatal("openTrayLog() succeeded for a non-regular path")
-	}
-}
-
-// TestOpenTrayLogTrimsOversizedLog: the tray log is bounded at open time so a
-// long-lived install cannot keep an unbounded log file.
-func TestOpenTrayLogTrimsOversizedLog(t *testing.T) {
-	t.Setenv("DATA_DIR", t.TempDir())
-	f, err := openTrayLog()
-	if err != nil {
-		t.Fatalf("openTrayLog() = %v", err)
-	}
-	_ = f.Close()
-	path := trayLogPath()
-	if err := os.Truncate(path, trayLogMaxBytes+1); err != nil {
-		t.Fatal(err)
-	}
-	f, err = openTrayLog()
-	if err != nil {
-		t.Fatalf("openTrayLog() = %v", err)
-	}
-	_ = f.Close()
-	fi, err := os.Stat(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if fi.Size() != 0 {
-		t.Fatalf("tray log size = %d, want 0 after trim", fi.Size())
 	}
 }
 
@@ -203,7 +107,6 @@ func (r *recordedActions) actions() menuActions {
 		runServer:     func(*cli.Context) error { return r.record("runServer") },
 		stopDetached:  func(*cli.Context) error { return r.record("stopDetached") },
 		status:        func(*cli.Context) error { return r.record("status") },
-		startTray:     func(*cli.Context) error { return r.record("startTray") },
 	}
 }
 
@@ -218,10 +121,10 @@ func TestMenuItemsMapToActions(t *testing.T) {
 	actions := realMenuActions()
 	items := buildMenuItems(actions)
 
-	wantKeys := []string{"1", "2", "3", "4", "5", "6"}
+	wantKeys := []string{"1", "2", "3", "4", "5"}
 	wantFuncs := []func(*cli.Context) error{
 		actions.openDashboard, actions.startDetached, actions.runServer,
-		actions.stopDetached, actions.status, actions.startTray,
+		actions.stopDetached, actions.status,
 	}
 	wantBackToMenu := map[int]bool{3: true, 4: true} // old items 4 and 5 loop back
 	wantTakeOver := map[int]bool{2: true}            // old item 3 owns the terminal
@@ -261,7 +164,7 @@ func runPlain(t *testing.T, input string, actions menuActions) error {
 }
 
 func TestPlainMenuNumberFallback(t *testing.T) {
-	allNames := []string{"openDashboard", "startDetached", "runServer", "stopDetached", "status", "startTray"}
+	allNames := []string{"openDashboard", "startDetached", "runServer", "stopDetached", "status"}
 	cases := []struct {
 		name   string
 		input  string
@@ -275,7 +178,6 @@ func TestPlainMenuNumberFallback(t *testing.T) {
 		{"unknown input exits without acting", "zz\n", nil},
 		{"stop loops back then exit", "4\n0\n", []string{"stopDetached"}},
 		{"status loops back then exit", "5\n0\n", []string{"status"}},
-		{"tray ends the menu", "6\n", []string{"startTray"}},
 		{"foreground server ends the menu", "3\n", []string{"runServer"}},
 	}
 	for _, tc := range cases {
@@ -397,8 +299,8 @@ func TestMenuModelNavigationAndQuit(t *testing.T) {
 	for i := 0; i < 10; i++ {
 		m, _ = press(m, "down")
 	}
-	if m.cursor != 6 {
-		t.Errorf("cursor past the last row = %d, want clamped 6 (Exit)", m.cursor)
+	if m.cursor != 5 {
+		t.Errorf("cursor past the last row = %d, want clamped 5 (Exit)", m.cursor)
 	}
 
 	for _, key := range []string{"q", "esc", "ctrl+c", "0", "Q"} {
@@ -438,17 +340,17 @@ func TestMenuModelNumberKeysSelectDirectly(t *testing.T) {
 	}
 
 	m2 := newMenuModel(testContext(), rec.actions())
-	m2, cmd = press(m2, "6")
+	m2, cmd = press(m2, "2")
 	if m2.chosen != "" {
-		t.Errorf("key 6 must run inside the picker, chosen=%q", m2.chosen)
+		t.Errorf("key 2 must run inside the picker, chosen=%q", m2.chosen)
 	}
 	m2 = runAction(t, m2, cmd)
-	if !rec.has("startTray") {
-		t.Error("key 6 did not run the tray action")
+	if !rec.has("startDetached") {
+		t.Error("key 2 did not run the background action")
 	}
 	// Success on a non-loop item ends the menu, like the old switch.
 	if !m2.quitRequested() {
-		t.Error("successful tray pick should quit the picker")
+		t.Error("successful background pick should quit the picker")
 	}
 
 	rec2 := &recordedActions{}
@@ -460,7 +362,7 @@ func TestMenuModelNumberKeysSelectDirectly(t *testing.T) {
 	if _, ok := cmd().(tea.QuitMsg); !ok {
 		t.Error("key 0 did not quit the picker")
 	}
-	if rec2.count("openDashboard")+rec2.count("startDetached")+rec2.count("runServer")+rec2.count("stopDetached")+rec2.count("status")+rec2.count("startTray") != 0 {
+	if rec2.count("openDashboard")+rec2.count("startDetached")+rec2.count("runServer")+rec2.count("stopDetached")+rec2.count("status") != 0 {
 		t.Error("key 0 must not run any action")
 	}
 }

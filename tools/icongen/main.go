@@ -13,10 +13,9 @@
 // that can render an icon. dump extracts each frame as a PNG so the result can
 // be compared against the source artwork (frames land as <dir>/<w>x<h>.png).
 //
-// The generated .ico feeds three consumers: cmd/9routerx-tray/tray.ico (the
-// runtime tray icon, go:embed'd), and — through go-winres — the embedded
-// RT_GROUP_ICON resource of both release executables (cmd/9routerx and
-// cmd/9routerx-tray). Regenerate with `make icons` after changing the logo.
+// The generated .ico feeds — through go-winres — the embedded
+// RT_GROUP_ICON resource of the release executable (cmd/9routerx).
+// Regenerate with `make icons` after changing the logo.
 package main
 
 import (

@@ -17,10 +17,6 @@ benchmark/run_gateway_comparison.sh
 benchmark/runner.go
 benchmark/runner_test.go
 build.sh
-cmd/9routerx-tray/actions.go
-cmd/9routerx-tray/gui.go
-cmd/9routerx-tray/gui_stub.go
-cmd/9routerx-tray/main.go
 cmd/9routerx/commands.go
 cmd/9routerx/daemon_cmd.go
 cmd/9routerx/main.go
@@ -1778,15 +1774,6 @@ internal/translator/types.go
 internal/translator/usage.go
 internal/translator/usage_test.go
 internal/translator/wire_boundaries_determinism_test.go
-internal/tray/actions.go
-internal/tray/facts.go
-internal/tray/identity.go
-internal/tray/identity_test.go
-internal/tray/quit_test.go
-internal/tray/socket_owner_linux.go
-internal/tray/socket_owner_other.go
-internal/tray/state.go
-internal/tray/state_test.go
 internal/tunnel/cloudflare_api.go
 internal/tunnel/cloudflared.go
 internal/tunnel/cloudflared_unix.go

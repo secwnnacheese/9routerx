@@ -432,14 +432,6 @@ jobs:
       - name: Test service package
         run: go test -count=1 ./internal/service/
 
-      # gui.go carries `//go:build windows || tray`, so no Linux job compiles
-      # it — that constraint is the only reason `go vet ./...` passes on a
-      # runner without libayatana-appindicator3-dev. Windows is the one
-      # platform where systray needs no cgo or pkg-config, so the build that
-      # proves the file still compiles is free here and exists nowhere else.
-      - name: Build tray binary
-        run: go build -o /dev/null ./cmd/9routerx-tray/
-
   # The `test` job above runs `go test ./...` without -race, so a data race
   # could merge green and only surface on a user's machine under load. The
   # gateway's shared state is exactly the kind that races: the in-memory usage
@@ -681,7 +673,6 @@ jobs:
           check 9routerx-darwin-amd64       darwin/amd64  "Mach-O 64-bit x86_64"
           check 9routerx-darwin-arm64       darwin/arm64  "Mach-O 64-bit arm64"
           check 9routerx-windows-amd64.exe  windows/amd64 "PE32+"
-          check 9routerx-tray-windows-amd64.exe windows/amd64 "PE32+"
           exit "$fail"
 
       # The updater verifies a download against SHA256SUMS.txt before it renames
@@ -693,7 +684,7 @@ jobs:
           set -euo pipefail
           for f in 9routerx-linux-amd64 9routerx-linux-arm64 \
                    9routerx-darwin-amd64 9routerx-darwin-arm64 \
-                   9routerx-windows-amd64.exe 9routerx-tray-windows-amd64.exe; do
+                   9routerx-windows-amd64.exe; do
             grep -q "  $f\$" SHA256SUMS.txt || {
               echo "::error::SHA256SUMS.txt has no entry for $f"
               exit 1

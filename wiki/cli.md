@@ -76,20 +76,7 @@ Running `9routerx` with no arguments in a terminal opens a menu:
 3) Show status
 4) Stop
 5) Show status
-6) Run in the background with a tray icon (frees the terminal)
 0) Exit
-```
-
-**Option 6 — tray.** The tray icon lives in a companion binary
-(`cmd/9routerx-tray`), not the main one: a GUI toolkit cannot be linked into the
-gateway without breaking the `CGO_ENABLED=0` cross-build for every target. Only
-the *sibling* binary is tried, so a PATH lookup cannot pick up another install's
-tray talking to a different gateway. Right-click the icon to open the dashboard
-or quit.
-
-```bash
-# the tray ships as its own package
-9routerx-tray --port 20128
 ```
 
 ## MITM proxy

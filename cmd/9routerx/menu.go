@@ -9,9 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"time"
 
@@ -20,17 +18,14 @@ import (
 	"github.com/urfave/cli/v2"
 	"golang.org/x/term"
 
-	"github.com/yanstd888/9routerx/internal/config"
-	"github.com/yanstd888/9routerx/internal/constants"
 	"github.com/yanstd888/9routerx/internal/daemon"
-	"github.com/yanstd888/9routerx/internal/proc"
 	"github.com/yanstd888/9routerx/internal/updater"
 )
 
 // menuActions collects the operations the menu can trigger. Both renderers —
 // the Bubble Tea model and the plain numbered fallback — call these same
-// functions, so start/stop/status logic exists exactly once (in daemon_cmd.go
-// and here for the tray), and a menu pick can never drift from the
+// functions, so start/stop/status logic exists exactly once (in
+// daemon_cmd.go), and a menu pick can never drift from the
 // `9routerx start|stop|status` sub-commands.
 type menuActions struct {
 	openDashboard func(*cli.Context) error
@@ -38,7 +33,6 @@ type menuActions struct {
 	runServer     func(*cli.Context) error
 	stopDetached  func(*cli.Context) error
 	status        func(*cli.Context) error
-	startTray     func(*cli.Context) error
 }
 
 // realMenuActions wires the actions the old switch called, unchanged.
@@ -49,7 +43,6 @@ func realMenuActions() menuActions {
 		runServer:     runServer,
 		stopDetached:  stopDetached,
 		status:        statusDetached,
-		startTray:     startTray,
 	}
 }
 
@@ -73,7 +66,6 @@ func buildMenuItems(a menuActions) []menuItem {
 		{key: "3", label: "Start in this terminal (foreground)", action: a.runServer, takeOver: true},
 		{key: "4", label: "Stop background server", action: a.stopDetached, backToMenu: true},
 		{key: "5", label: "Show status", action: a.status, backToMenu: true},
-		{key: "6", label: "Run in background with tray icon (frees the terminal)", action: a.startTray},
 	}
 }
 
@@ -162,8 +154,6 @@ func runPlainMenuFrom(cCtx *cli.Context, actions menuActions, in io.Reader) erro
 			if err := actions.status(cCtx); err != nil {
 				return err
 			}
-		case "6":
-			return actions.startTray(cCtx)
 		default:
 			return nil
 		}
@@ -185,7 +175,6 @@ func menuText() string {
 	b.WriteString("  3) Start in this terminal (foreground)\n")
 	b.WriteString("  4) Stop background server\n")
 	b.WriteString("  5) Show status\n")
-	b.WriteString("  6) Run in background with tray icon (frees the terminal)\n")
 	b.WriteString("  0) Exit\n\n")
 	b.WriteString("  Choose [1]: ")
 	return b.String()
@@ -389,101 +378,6 @@ func runBubbleMenu(cCtx *cli.Context, actions menuActions) (string, error) {
 		return mm.chosen, nil
 	}
 	return "", nil
-}
-
-// startTray hands the tray to its own binary and returns, so the terminal is
-// free while the icon stays.
-//
-// The tray lives in cmd/9router-tray because a GUI toolkit cannot be linked
-// into this binary without breaking the CGO_ENABLED=0 cross-build for all five
-// targets (docs/specs/tray-companion-architecture.md §X2). Spawning keeps the
-// menu entry the Node CLI has ("Hide to Tray") without importing it here.
-//
-// Only the sibling binary is tried: a PATH lookup could pick up a different
-// install's tray, which would then talk to a gateway that is not this one.
-func startTray(cCtx *cli.Context) error {
-	self, err := proc.SelfExecutable()
-	if err != nil {
-		return fmt.Errorf("tray: locate this binary: %w", err)
-	}
-	exe := filepath.Join(filepath.Dir(self), trayBinaryName())
-	if runtime.GOOS == "windows" {
-		exe += ".exe"
-	}
-	if _, err := os.Stat(exe); err != nil {
-		fmt.Printf("tray companion %s not found next to %s; falling back to background server...\n", filepath.Base(exe), filepath.Base(self))
-		return startDetached(cCtx)
-	}
-	// CommandContext with a context that is never cancelled, not a deadline:
-	// this process is released immediately below and is meant to outlive the
-	// terminal, so a deadline here would kill the tray it just started.
-	cmd := exec.CommandContext(context.Background(), exe, "--port", strconv.Itoa(config.LoadConfig().Port))
-	// The tray outlives this terminal, so it must not inherit its stdout/stderr
-	// handles: they are invalid once the terminal closes, and the tray's next
-	// write (a systray error goes to stderr) would go nowhere. Its log lives
-	// beside the daemon's, and an unwritable dir falls back to the null device
-	// rather than refusing to start the icon.
-	var out io.Writer
-	if logFile, err := openTrayLog(); err == nil {
-		defer func() { _ = logFile.Close() }()
-		out = logFile
-	}
-	configureTrayCmd(cmd, out)
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("tray: start %s: %w", filepath.Base(exe), err)
-	}
-	// Releasing lets the tray outlive this terminal, the same reason the
-	// background daemon is released rather than waited on.
-	_ = cmd.Process.Release()
-	fmt.Printf("Tray started. Right-click the icon to open the dashboard or quit.\n")
-	return nil
-}
-
-// trayLogPath is where the detached tray's output goes, in the daemon's run
-// dir so an operator has one place to look for both processes' logs.
-func trayLogPath() string {
-	return filepath.Join(daemon.Dir(), "tray.log")
-}
-
-// trayLogMaxBytes caps the detached tray log at open time, matching the
-// background gateway log cap. Tray output is event-driven and small, so
-// truncating an oversized file keeps the next failure readable.
-const trayLogMaxBytes int64 = daemon.RunLogMaxBytes
-
-// openTrayLog opens the tray log for appending, creating the run dir if needed.
-func openTrayLog() (*os.File, error) {
-	if err := os.MkdirAll(daemon.Dir(), constants.FilePermDir); err != nil { //#nosec G301 -- same run dir permissions as the daemon log
-		return nil, err
-	}
-	path := trayLogPath()
-	if fi, err := os.Lstat(path); err == nil {
-		if !fi.Mode().IsRegular() {
-			return nil, fmt.Errorf("tray log %s is not a regular file", path)
-		}
-		if fi.Size() > trayLogMaxBytes {
-			if err := os.Truncate(path, 0); err != nil {
-				return nil, err
-			}
-		}
-	}
-	return os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, constants.FilePermFile) //#nosec G302 G304 -- path is the daemon run dir, not user input; same permission as the daemon log
-}
-
-// configureTrayCmd makes the tray companion independent of the terminal that
-// launched it: proc.Detached() gives it its own session on POSIX and no console
-// window on Windows, and out replaces the inherited stdout/stderr handles (nil
-// sends them to the null device, which exec does for a nil writer).
-func configureTrayCmd(cmd *exec.Cmd, out io.Writer) {
-	cmd.Stdin = nil
-	cmd.Stdout = out
-	cmd.Stderr = out
-	cmd.SysProcAttr = proc.Detached()
-}
-
-// trayBinaryName follows the same rename rule as binaryName, so an
-// `opencode-go` install looks for `opencode-go-tray`.
-func trayBinaryName() string {
-	return binaryName() + "-tray"
 }
 
 // openDashboard makes sure the daemon is up, then hands the dashboard URL to

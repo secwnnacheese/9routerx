@@ -219,7 +219,7 @@ bench-go:
 # so an empty GOARCH can never leak into the normal build target.
 CROSS_TARGETS := linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64
 
-ifneq ($(filter cross-one cross-tray-one,$(MAKECMDGOALS)),)
+ifneq ($(filter cross-one,$(MAKECMDGOALS)),)
 export GOOS := $(CROSS_OS)
 export GOARCH := $(CROSS_ARCH)
 endif
@@ -244,7 +244,6 @@ cross-darwin-arm64:
 
 cross-windows-amd64:
 	@$(MAKE) --no-print-directory cross-one CROSS_OS=windows CROSS_ARCH=amd64 OUT=$(CROSS_BIN)-windows-amd64.exe
-	@$(MAKE) --no-print-directory cross-tray-one CROSS_OS=windows CROSS_ARCH=amd64 OUT=$(CROSS_BIN)-tray-windows-amd64.exe
 
 CROSS_BUILD_TARGETS := cross-linux-amd64 cross-linux-arm64 cross-darwin-amd64 cross-darwin-arm64 cross-windows-amd64
 
@@ -253,22 +252,18 @@ cross: web-build
 	@ls -lh $(CROSS_BIN)-*
 	@(sha256sum $(CROSS_BIN)-* || shasum -a 256 $(CROSS_BIN)-*) > SHA256SUMS.txt
 	@cat SHA256SUMS.txt
-.PHONY: cross-one cross-tray-one $(CROSS_BUILD_TARGETS)
+.PHONY: cross-one $(CROSS_BUILD_TARGETS)
 cross-one:
 	CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="$(LDFLAGS)" -o $(OUT) ./cmd/9routerx/
-
-cross-tray-one:
-	CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="$(LDFLAGS)" -o $(OUT) ./cmd/9routerx-tray/
 
 ## icons — regenerate the Windows icon assets from the logo
 #
 # web/public/logo-9routerx.png is the single source. icongen writes the
 # multi-frame .ico (16/24/32/48/64/128/256, 32-bit BGRA + AND mask) into
-# cmd/9routerx-tray/tray.ico (the runtime tray icon, go:embed'd) and
 # cmd/9routerx/icon.ico; go-winres then turns each .ico into an
 # rsrc_windows_amd64.syso resource object. `go build` links a .syso that
-# matches the target GOOS/GOARCH automatically, so BOTH 9routerx.exe and
-# 9routerx-tray.exe carry the new icon with no extra build step.
+# matches the target GOOS/GOARCH automatically, so 9routerx.exe
+# carries the new icon with no extra build step.
 #
 # The generated .ico and .syso files are committed: this target only runs when
 # the logo changes. go-winres is pinned and invoked module-lessly (`go run
@@ -276,10 +271,8 @@ cross-tray-one:
 GO_WINRES := go run github.com/tc-hib/go-winres@v0.3.3
 
 icons:
-	go run ./tools/icongen make web/public/logo-9routerx.png cmd/9routerx-tray/tray.ico
 	go run ./tools/icongen make web/public/logo-9routerx.png cmd/9routerx/icon.ico
 	cd cmd/9routerx && $(GO_WINRES) make --in winres/winres.json --arch amd64 --out rsrc
-	cd cmd/9routerx-tray && $(GO_WINRES) make --in winres/winres.json --arch amd64 --out rsrc
 
 .PHONY: icons
 ## mitm-enable — start MITM proxy

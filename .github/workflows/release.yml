@@ -375,7 +375,6 @@ jobs:
             9routerx-darwin-amd64
             9routerx-darwin-arm64
             9routerx-windows-amd64.exe
-            9routerx-tray-windows-amd64.exe
             SHA256SUMS.txt
             THIRD_PARTY_LICENSES
           body_path: /tmp/notes.md
