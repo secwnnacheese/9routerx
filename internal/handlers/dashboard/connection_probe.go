@@ -102,6 +102,12 @@ type probeOutcome struct {
 	// persistProbeResult distinguish a quota 429 from an auth failure without
 	// parsing provider-specific error prose.
 	status int
+	// kind names what the probe actually exercised ("auth-loadCodeAssist",
+	// "chat", ...); chatTested is true only when a real chat/generation
+	// request ran. An auth probe must never read as "chat works": the
+	// Antigravity loadCodeAssist probe stayed green while chat 429'd.
+	kind       string
+	chatTested bool
 }
 
 // connectionProbeDo performs the outbound request of a connection test.
@@ -327,12 +333,17 @@ func (h *DashboardHandler) HandleTestConnection(w http.ResponseWriter, r *http.R
 	h.persistProbeResult(conn, raw, out)
 
 	payload := map[string]any{
-		"valid":     out.valid,
-		"error":     nil,
-		"refreshed": out.refreshed,
+		"valid":      out.valid,
+		"error":      nil,
+		"refreshed":  out.refreshed,
+		"probeKind":  out.kind,
+		"chatTested": out.chatTested,
 	}
-	if out.message != "" {
+	if out.message != "" && !out.valid {
 		payload["error"] = out.message
+	}
+	if out.message != "" && out.valid {
+		payload["note"] = out.message
 	}
 	handlerutil.WriteJSON(w, http.StatusOK, payload)
 }
@@ -709,7 +720,7 @@ func (h *DashboardHandler) probeOAuthConnection(ctx context.Context, conn *model
 	case "gemini-cli", "antigravity":
 		attempt := probeCloudCodeAssist(ctx, client, provider, accessToken)
 		if attempt.valid {
-			return probeOutcome{valid: true, refreshed: refreshed, tokens: tokens}
+			return probeOutcome{valid: true, refreshed: refreshed, tokens: tokens, kind: "auth-loadCodeAssist", message: "Auth OK via loadCodeAssist; chat not tested"}
 		}
 		if attempt.status == http.StatusUnauthorized && cfg.refreshable && !refreshed && data.RefreshToken != "" {
 			retryTokens := h.refreshConnectionToken(ctx, conn.ID, provider, data, client)
@@ -718,11 +729,11 @@ func (h *DashboardHandler) probeOAuthConnection(ctx context.Context, conn *model
 			}
 			retry := probeCloudCodeAssist(ctx, client, provider, retryTokens.AccessToken)
 			if retry.valid {
-				return probeOutcome{valid: true, refreshed: true, tokens: retryTokens}
+				return probeOutcome{valid: true, refreshed: true, tokens: retryTokens, kind: "auth-loadCodeAssist", message: "Auth OK via loadCodeAssist; chat not tested"}
 			}
-			return probeOutcome{message: retry.message, refreshed: true, tokens: retryTokens}
+			return probeOutcome{message: retry.message, refreshed: true, tokens: retryTokens, kind: "auth-loadCodeAssist"}
 		}
-		return probeOutcome{message: attempt.message, refreshed: refreshed, tokens: tokens}
+		return probeOutcome{message: attempt.message, refreshed: refreshed, tokens: tokens, kind: "auth-loadCodeAssist"}
 	case "cline", "clinepass":
 		return h.probeCline(ctx, conn.ID, data, client, accessToken, refreshed, tokens)
 	case "zed":
