@@ -407,13 +407,19 @@ func usageMetaJSON(ctx context.Context, info *UsageLogInfo) string {
 	if info.RequestedModel != "" {
 		meta["requestedModel"] = info.RequestedModel
 	}
-	if combo := comboDispatchFrom(ctx); combo != "" {
+	combo := comboDispatchFrom(ctx)
+	if combo == "" {
+		combo = info.ComboName
+	}
+	if combo != "" {
 		meta["combo"] = combo
-	} else if info.ComboName != "" {
-		meta["combo"] = info.ComboName
 	}
 	if reason := fallbackReasonFromAttempts(ctx, info); reason != "" {
 		meta["fallbackReason"] = reason
+	} else if combo != "" {
+		// Explicit, not absent: a combo row whose head served first must
+		// be distinguishable from a row written before fallback tracking.
+		meta["fallbackReason"] = "none"
 	}
 	encoded, err := json.Marshal(meta)
 	if err != nil {
@@ -483,6 +489,8 @@ func (h *ChatHandler) logUsage(ctx context.Context, info *UsageLogInfo, usage *t
 	}
 	if reason := fallbackReasonFromAttempts(ctx, info); reason != "" {
 		usageKVs = append(usageKVs, "fallback_reason", reason)
+	} else if comboDispatchFrom(ctx) != "" || info.ComboName != "" {
+		usageKVs = append(usageKVs, "fallback_reason", "none")
 	}
 	if info.SavedTokens > 0 {
 		usageKVs = append(usageKVs, "compressed", fmt.Sprintf("%d->%d (%d%% saved)", info.OriginalInputTokens, info.OriginalInputTokens-info.SavedTokens, info.SavedPercent))

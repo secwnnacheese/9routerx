@@ -89,3 +89,27 @@ func TestUsageMetaJSONFallbackReason(t *testing.T) {
 		t.Errorf("no-attempt reason = %q, want empty", got)
 	}
 }
+
+// Hermes finding 4: a combo row whose head served first records
+// fallbackReason "none" explicitly; absence must not be ambiguous with
+// rows written before fallback tracking existed.
+func TestUsageMetaJSONFallbackReasonNoneForComboHead(t *testing.T) {
+	rec := NewFallbackAttemptRecorder()
+	rec.Record(FallbackAttempt{Provider: "antigravity", Model: "gemini-helium-medium", StatusCode: 200})
+	ctx := WithComboDispatch(WithFallbackAttemptRecorder(context.Background(), rec), "combo-gemini-helium")
+	info := &UsageLogInfo{Provider: "antigravity", Model: "gemini-helium-medium", ConnectionID: "c-ag", RequestedModel: "combo-gemini-helium"}
+	meta := usageMetaJSON(ctx, info)
+	for _, want := range []string{
+		`"servedMember":"antigravity/gemini-helium-medium"`,
+		`"combo":"combo-gemini-helium"`, `"fallbackReason":"none"`,
+	} {
+		if !strings.Contains(meta, want) {
+			t.Errorf("meta missing %s; got %s", want, meta)
+		}
+	}
+	// A non-combo row carries no fallbackReason at all.
+	plain := usageMetaJSON(context.Background(), &UsageLogInfo{Provider: "antigravity", Model: "gemini-helium"})
+	if strings.Contains(plain, "fallbackReason") {
+		t.Errorf("non-combo meta must omit fallbackReason; got %s", plain)
+	}
+}
