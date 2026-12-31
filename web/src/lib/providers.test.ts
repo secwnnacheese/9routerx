@@ -152,11 +152,6 @@ describe('providers & media separation', () => {
     }
   })
 
-  it('serves the devin-cli ACP lane', () => {
-    const p = PROVIDER_CATALOG.find((e) => e.id === 'devin-cli')
-    assert.ok(p)
-    assert.strictEqual(p?.category, 'free')
-  })
 
   it('matches upstream free category for gemini-cli', () => {
     assert.strictEqual(PROVIDER_CATALOG.find((p) => p.id === 'gemini-cli')?.category, 'free')

@@ -10,9 +10,6 @@ package providers
 // stays the alias -> canonical id table used when resolving incoming model ids.
 var RegistryAliases = map[string]string{
 	"freemilk":             "fm",
-	"devin-cli":            "dv",
-	"agy-acp":              "agcpy",
-	"opencode-acp":         "ocacp",
 	"antigravity":          "ag",
 	"api-airforce":         "af",
 	"assemblyai":           "aai",
