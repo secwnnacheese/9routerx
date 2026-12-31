@@ -1,0 +1,99 @@
+// 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+package dashboard
+
+import (
+	json "encoding/json/v2"
+	"strings"
+	"time"
+
+	"github.com/yanstd888/9routerx/internal/db"
+	"github.com/yanstd888/9routerx/internal/models"
+	"github.com/yanstd888/9routerx/internal/providers"
+)
+
+// comboMemberHealth derives per-member health for GET /api/combos from the
+// connection rows: last error, when, and any cooldown/lock recovery time.
+// A member that is silently parked must be visible here, not only in logs.
+func (h *DashboardHandler) comboMemberHealth(members []string, comboNames map[string]bool) []models.ComboMemberHealth {
+	out := make([]models.ComboMemberHealth, 0, len(members))
+	byProvider := map[string][]*models.ProviderConnection{}
+	for _, member := range members {
+		health := models.ComboMemberHealth{Member: member, Status: "unknown"}
+		provider, model, found := strings.Cut(member, "/")
+		if !found || provider == "" {
+			if comboNames[member] {
+				health.Status = "nested-combo"
+			}
+			out = append(out, health)
+			continue
+		}
+		health.Provider = providers.ResolveAlias(provider)
+		health.Model = model
+		conns, cached := byProvider[health.Provider]
+		if !cached {
+			conns, _ = h.Repo.GetProviderConnections(health.Provider, false)
+			byProvider[health.Provider] = conns
+		}
+		if len(conns) == 0 {
+			health.Status = "no-connection"
+			out = append(out, health)
+			continue
+		}
+		health.Status = "disabled"
+		for _, conn := range conns {
+			if conn.IsActive != 1 {
+				continue
+			}
+			fields := connectionHealthFields(conn.Data)
+			if until, locked := db.ConnectionModelLockedUntil(conn.Data, model); locked {
+				health.Status = "cooldown"
+				health.Until = until.UTC().Format(time.RFC3339)
+				health.LastError, health.LastAt = fields.lastError, fields.lastAt
+				continue
+			}
+			if until, cooling := db.ConnectionCooldownUntil(conn.Data); cooling && until.After(time.Now()) {
+				health.Status = "cooldown"
+				health.Until = until.UTC().Format(time.RFC3339)
+				health.LastError, health.LastAt = fields.lastError, fields.lastAt
+				continue
+			}
+			if fields.testStatus == "error" || fields.lastError != "" {
+				if health.Status != "ok" {
+					health.Status = "error"
+					health.LastError, health.LastAt = fields.lastError, fields.lastAt
+				}
+				continue
+			}
+			health.Status = "ok"
+			health.Until = ""
+		}
+		out = append(out, health)
+	}
+	return out
+}
+
+type connHealthFields struct {
+	testStatus string
+	lastError  string
+	lastAt     string
+}
+
+func connectionHealthFields(data string) connHealthFields {
+	var raw map[string]any
+	if err := json.Unmarshal([]byte(data), &raw); err != nil {
+		return connHealthFields{}
+	}
+	f := connHealthFields{}
+	f.testStatus, _ = raw["testStatus"].(string)
+	f.lastAt, _ = raw["lastErrorAt"].(string)
+	switch v := raw["lastError"].(type) {
+	case string:
+		f.lastError = v
+	case map[string]any:
+		f.lastError, _ = v["message"].(string)
+		if f.lastAt == "" {
+			f.lastAt, _ = v["timestamp"].(string)
+		}
+	}
+	return f
+}

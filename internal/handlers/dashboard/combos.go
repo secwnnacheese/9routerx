@@ -59,9 +59,14 @@ func (h *DashboardHandler) HandleGetCombos(w http.ResponseWriter, r *http.Reques
 		}
 		combo.AutoMembers = smart.AutoMembers(rules)
 	}
+	comboNames := make(map[string]bool, len(combos))
+	for _, combo := range combos {
+		comboNames[combo.Name] = true
+	}
 	for _, combo := range combos {
 		members, _ := comboModels(combo.Models)
 		combo.Families, combo.CrossFamily = models.ComboFamilies(members)
+		combo.MemberHealth = h.comboMemberHealth(members, comboNames)
 	}
 	handlerutil.WriteJSON(w, http.StatusOK, combos)
 }
