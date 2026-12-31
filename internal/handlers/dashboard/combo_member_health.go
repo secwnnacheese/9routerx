@@ -53,33 +53,53 @@ func (h *DashboardHandler) comboMemberHealth(members []string, comboNames map[st
 			out = append(out, health)
 			continue
 		}
+		// Aggregate over the whole pool, order-independently: one usable
+		// connection makes the member ok even while a sibling cools down,
+		// and when every active connection is parked the member reports
+		// cooldown until the earliest recovery — the moment it can serve
+		// again. The old last-connection-wins loop reported whichever
+		// connection happened to sort last.
 		health.Status = "disabled"
+		var earliestUntil time.Time
+		var cooldownFields, errorFields connHealthFields
+		hasError := false
 		for _, conn := range conns {
 			if conn.IsActive != 1 {
 				continue
 			}
 			fields := connectionHealthFields(conn.Data)
-			if until, locked := db.ConnectionModelLockedUntil(conn.Data, model); locked {
-				health.Status = "cooldown"
-				health.Until = until.UTC().Format(time.RFC3339)
-				health.LastError, health.LastAt = fields.lastError, fields.lastAt
-				continue
+			until, parked := db.ConnectionModelLockedUntil(conn.Data, model)
+			if !parked {
+				if coolingUntil, cooling := db.ConnectionCooldownUntil(conn.Data); cooling && coolingUntil.After(time.Now()) {
+					until, parked = coolingUntil, true
+				}
 			}
-			if until, cooling := db.ConnectionCooldownUntil(conn.Data); cooling && until.After(time.Now()) {
-				health.Status = "cooldown"
-				health.Until = until.UTC().Format(time.RFC3339)
-				health.LastError, health.LastAt = fields.lastError, fields.lastAt
+			if parked {
+				if earliestUntil.IsZero() || until.Before(earliestUntil) {
+					earliestUntil = until
+					cooldownFields = fields
+				}
 				continue
 			}
 			if fields.testStatus == "error" || fields.lastError != "" {
-				if health.Status != "ok" {
-					health.Status = "error"
-					health.LastError, health.LastAt = fields.lastError, fields.lastAt
+				if !hasError {
+					hasError = true
+					errorFields = fields
 				}
 				continue
 			}
 			health.Status = "ok"
-			health.Until = ""
+		}
+		if health.Status != "ok" {
+			switch {
+			case !earliestUntil.IsZero():
+				health.Status = "cooldown"
+				health.Until = earliestUntil.UTC().Format(time.RFC3339)
+				health.LastError, health.LastAt = cooldownFields.lastError, cooldownFields.lastAt
+			case hasError:
+				health.Status = "error"
+				health.LastError, health.LastAt = errorFields.lastError, errorFields.lastAt
+			}
 		}
 		out = append(out, health)
 	}
