@@ -97,3 +97,24 @@ func TestScanCycleAbortsOnCancel(t *testing.T) {
 		t.Errorf("dead = %v, want none after cancellation", res.Dead)
 	}
 }
+
+// TestScanCycleNoProbeableURLs pins that a pool with no usable URL is left
+// untouched: an empty or malformed URL list must not read as "all URLs dead".
+func TestScanCycleNoProbeableURLs(t *testing.T) {
+	pools := fakeLister{
+		{"id": "empty", "urls": []any{}},
+		{"id": "malformed", "urls": []any{"", 42}},
+	}
+	prober := fakeProber{}
+	del := &fakeDeleter{deleted: map[string]bool{}}
+	res := ScanCycle(context.Background(), pools, del, fakeBindings{}, prober, false)
+	if len(del.deleted) != 0 {
+		t.Errorf("deleted %v, want nothing", del.deleted)
+	}
+	if len(res.Dead) != 0 {
+		t.Errorf("dead = %v, want nothing", res.Dead)
+	}
+	if res.Checked != 0 {
+		t.Errorf("checked = %d, want 0 (nothing was probed)", res.Checked)
+	}
+}
