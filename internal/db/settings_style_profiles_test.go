@@ -33,4 +33,24 @@ func TestParseSettingsStyleProfiles(t *testing.T) {
 	if _, found := s.StyleProfiles[""]; found {
 		t.Errorf("empty pattern must be dropped: %+v", s.StyleProfiles)
 	}
+	// The non-string level entry (combo-y) must be dropped whole, not
+	// kept as an all-inherit profile that still matches the lane.
+	if _, found := s.StyleProfiles["combo-y"]; found {
+		t.Errorf("non-string level profile must be dropped: %+v", s.StyleProfiles)
+	}
+
+	// One bad field poisons the entry even beside valid ones, and an
+	// all-empty profile is a no-op match that must not be kept.
+	s, ok = parseSettings(`{"styleProfiles":{"combo-mixed":{"caveman":"off","adhd":true},"combo-empty":{},"combo-blank":{"caveman":"  "},"combo-good":{"adhd":"LITE"}}}`)
+	if !ok {
+		t.Fatal("parseSettings rejected a malformed-but-readable blob")
+	}
+	for _, dropped := range []string{"combo-mixed", "combo-empty", "combo-blank"} {
+		if _, found := s.StyleProfiles[dropped]; found {
+			t.Errorf("%s must be dropped: %+v", dropped, s.StyleProfiles)
+		}
+	}
+	if good := s.StyleProfiles["combo-good"]; good.ADHD != "lite" {
+		t.Errorf("valid sibling profile lost or not normalized: %+v", s.StyleProfiles)
+	}
 }

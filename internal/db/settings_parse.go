@@ -236,15 +236,30 @@ func parseStyleProfiles(v any) map[string]StyleProfile {
 		if pattern == "" || !ok {
 			continue
 		}
-		level := func(key string) string {
-			s, _ := fields[key].(string)
-			return strings.ToLower(strings.TrimSpace(s))
+		// A present-but-non-string level malforms the whole entry: it
+		// must be dropped, not silently read as "" (inherit), or the
+		// lane matches a profile the operator never validly wrote and
+		// usage rows name a styleProfile that changed nothing.
+		profile := StyleProfile{}
+		valid := true
+		for key, dst := range map[string]*string{
+			"caveman": &profile.Caveman, "adhd": &profile.ADHD, "antislop": &profile.Antislop,
+		} {
+			rawLevel, present := fields[key]
+			if !present {
+				continue
+			}
+			level, isString := rawLevel.(string)
+			if !isString {
+				valid = false
+				break
+			}
+			*dst = strings.ToLower(strings.TrimSpace(level))
 		}
-		out[pattern] = StyleProfile{
-			Caveman:  level("caveman"),
-			ADHD:     level("adhd"),
-			Antislop: level("antislop"),
+		if !valid || profile == (StyleProfile{}) {
+			continue
 		}
+		out[pattern] = profile
 	}
 	if len(out) == 0 {
 		return nil
