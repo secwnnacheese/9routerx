@@ -416,8 +416,6 @@ var ProviderModels = map[string][]string{
 	"cpl":                  {"gpt-6.1-sol", "gpt-6-luna", "gemini-3.8-flash-l", "gemini-3.8-flash", "gemini-3.1-pro", "claude-opus-5-5", "claude-haiku-5-5", "claude-sonnet-5-5", "claude-fable-5-1", "kimi-k2.6", "deepseek-v4-pro", "deepseek-v4-flash", "grok-4.6", "mistral-large-3", "kimi-k3", "deepseek-r1", "llama-4-maverick", "llama-4-scout", "command-a", "command-r-plus", "minimax-m3", "qwen3.8-max", "qwen3.7-plus", "qwen3.6-flash", "nova-2-lite-v1", "mimo-v2.6-pro", "hy3", "grok-4.7", "glm-5.3", "glm-5.3-flash", "perplexity-sonar-reasoning-pro", "perplexity-sonar-pro", "perplexity-sonar"},
 	"chatplayground":       {"gpt-6.1-sol", "gpt-6-luna", "gemini-3.8-flash-l", "gemini-3.8-flash", "gemini-3.1-pro", "claude-opus-5-5", "claude-haiku-5-5", "claude-sonnet-5-5", "claude-fable-5-1", "kimi-k2.6", "deepseek-v4-pro", "deepseek-v4-flash", "grok-4.6", "mistral-large-3", "kimi-k3", "deepseek-r1", "llama-4-maverick", "llama-4-scout", "command-a", "command-r-plus", "minimax-m3", "qwen3.8-max", "qwen3.7-plus", "qwen3.6-flash", "nova-2-lite-v1", "mimo-v2.6-pro", "hy3", "grok-4.7", "glm-5.3", "glm-5.3-flash", "perplexity-sonar-reasoning-pro", "perplexity-sonar-pro", "perplexity-sonar"},
 	"ntw":                  {"notrack-c"},
-	"uncloseai":            {"turboderp/Qwen3.8-27B-exl3"},
-	"unc":                  {"turboderp/Qwen3.8-27B-exl3"},
 	"friendliai":           {"meta-llama-3.1-70b-instruct", "meta-llama-3.1-8b-instruct"},
 	"friendli":             {"meta-llama-3.1-70b-instruct", "meta-llama-3.1-8b-instruct"},
 	"databricks":           {"databricks-gpt-5", "databricks-meta-llama-3-3-70b-instruct", "databricks-claude-sonnet-4", "databricks-gemini-2-5-pro"},

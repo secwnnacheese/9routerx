@@ -344,7 +344,6 @@ export const PROVIDER_ID_TO_ALIAS: Record<string, string> = {
   "syntx": "stx",
   "chatplayground": "cpl",
   "notrack-web": "ntw",
-  "uncloseai": "unc",
   "friendliai": "friendli",
   "databricks": "databricks",
   "snowflake": "snowflake",
@@ -10423,14 +10422,6 @@ export const BUILTIN_MODELS_BY_PROVIDER: Record<string, ProviderModel[]> = {
       "name": "NoTrack C",
       "supportedFormats": ["openai"],
       "capabilities": ["tools"]
-    }
-  ],
-  "unc": [
-    {
-      "id": "turboderp/Qwen3.8-27B-exl3",
-      "name": "Qwen3.8 27B exl3 (Free)",
-      "supportedFormats": ["openai"],
-      "capabilities": []
     }
   ],
   "friendli": [

@@ -39,7 +39,6 @@ var RegistryAliases = map[string]string{
 	"notrack-web":          "ntw",
 	"keenable":             "keenable",
 	"oneminai":             "1min",
-	"uncloseai":            "unc",
 	"friendliai":           "friendli",
 	"token-kiosk":          "tk",
 	"gitlawb-gmi":          "glb-gmi",

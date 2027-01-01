@@ -55,7 +55,6 @@ var ProviderAliasMap = map[string]string{
 	"stx":            "syntx",
 	"cpl":            "chatplayground",
 	"ntw":            "notrack-web",
-	"unc":            "uncloseai",
 	"friendli":       "friendliai",
 	"tk":             "token-kiosk",
 	"glb-gmi":        "gitlawb-gmi",
