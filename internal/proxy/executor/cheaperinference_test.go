@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/yanstd888/9routerx/internal/providers"
 )
@@ -331,6 +332,39 @@ func TestCinfNormalizeMixedMedia(t *testing.T) {
 	}
 }
 
+func TestCinfNormalizeMixedMediaStopsAtDepthCap(t *testing.T) {
+	// A body nested far past cinfMaxDepth must not drive the rewrite walk (and
+	// its per-level re-marshal) to quadratic cost, and carriers beyond the cap
+	// must be left untouched.
+	const levels = 5000
+	var body strings.Builder
+	body.WriteString(`{"messages":[{"role":"user","content":[{"type":"input_audio","input_audio":{"data":"aGk=","format":"wav"}},{"type":"file","file":{"filename":"doc.pdf","file_data":"data:application/pdf;base64,aGk="}},`)
+	for i := 0; i < levels; i++ {
+		body.WriteString(`{"nested":`)
+	}
+	body.WriteString(`{"type":"input_audio","input_audio":{"data":"ZGVlcA==","format":"mp3"}}`)
+	for i := 0; i < levels; i++ {
+		body.WriteString(`}`)
+	}
+	body.WriteString(`]}]}`)
+
+	start := time.Now()
+	got := cinfNormalizeMixedMedia([]byte(body.String()))
+	elapsed := time.Since(start)
+	if elapsed > 5*time.Second {
+		t.Fatalf("rewrite took %v for %d nested levels, want bounded work", elapsed, levels)
+	}
+	if n := strings.Count(string(got), `"filename":"audio-`); n != 1 {
+		t.Fatalf("rewrote %d audio carriers, want only the one inside cinfMaxDepth", n)
+	}
+	if !strings.Contains(string(got), `"audio-1.wav"`) {
+		t.Fatalf("carrier inside cinfMaxDepth was not rewritten: %.200s", got)
+	}
+	if !strings.Contains(string(got), `"ZGVlcA=="`) {
+		t.Fatal("carrier beyond cinfMaxDepth was rewritten")
+	}
+}
+
 // Carriers that are not arrays still count as media: a single content object
 // and an inline Responses input[] item must be detected (the pin walks the
 // whole message object), so mixed media is normalized instead of failing open.
@@ -371,6 +405,71 @@ func TestCinfPrepareRefusesOversize(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "20 MiB") {
 		t.Fatalf("error = %v", err)
+	}
+}
+
+// cinfTrackingBody records whether the upstream response body was closed.
+type cinfTrackingBody struct {
+	io.ReadCloser
+	closed bool
+}
+
+func (b *cinfTrackingBody) Close() error {
+	b.closed = true
+	return b.ReadCloser.Close()
+}
+
+// cinfTrackingTransport swaps the real response body for a close tracker.
+type cinfTrackingTransport struct {
+	base http.RoundTripper
+	body *cinfTrackingBody
+}
+
+func (t cinfTrackingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	resp, err := t.base.RoundTrip(r)
+	if err != nil {
+		return resp, err
+	}
+	t.body.ReadCloser = resp.Body
+	resp.Body = t.body
+	return resp, nil
+}
+
+func TestCinfForwardResponsesClosesUpstreamBody(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		stream bool
+	}{{"non-stream", false}, {"stream", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				_, _ = w.Write([]byte("data: {\"type\":\"response.output_text.delta\",\"delta\":\"ci-responses-ok\"}\n\n"))
+				_, _ = w.Write([]byte("data: {\"type\":\"response.completed\",\"response\":{\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n"))
+				_, _ = w.Write([]byte("data: [DONE]\n\n"))
+			}))
+			defer server.Close()
+			tracked := &cinfTrackingBody{}
+			req := &Request{
+				Ctx:       context.Background(),
+				APIKey:    "k",
+				Client:    &http.Client{Transport: cinfTrackingTransport{base: server.Client().Transport, body: tracked}},
+				ModelName: "gpt-5.5",
+				IsStream:  tc.stream,
+				Config: &providers.ProviderConfig{
+					BaseURL:    server.URL + "/v1/responses",
+					AuthHeader: "Authorization",
+					AuthScheme: "bearer",
+					Format:     providers.FormatOpenAI,
+				},
+			}
+			rec := httptest.NewRecorder()
+			if err := cinfForwardResponses(rec, req, req.Config, []byte(`{"model":"gpt-5.5","input":"hi"}`)); err != nil {
+				t.Fatalf("forward responses: %v", err)
+			}
+			if !tracked.closed {
+				t.Fatal("upstream response body was not closed")
+			}
+		})
 	}
 }
 
