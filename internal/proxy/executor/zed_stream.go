@@ -180,7 +180,7 @@ func zedLooksLikeJSONL(body []byte) bool {
 // readAllFramed re-frames a complete JSON Lines body as SSE.
 func readAllFramed(body []byte) []byte {
 	framed := zedJSONLToSSE(bytes.NewReader(body))
-	defer framed.Close()
+	defer func() { _ = framed.Close() }()
 	data, err := io.ReadAll(framed)
 	if err != nil {
 		// The adapter only fails when the source reader fails, and a byte

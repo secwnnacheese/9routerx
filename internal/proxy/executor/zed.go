@@ -788,7 +788,7 @@ func zedPipeStream(w http.ResponseWriter, req *Request, wire ZedWireModel, upstr
 	rc := zedJSONLToSSE(upstream)
 	// Closing the pipe reader is what unblocks the framing goroutine when a
 	// bridge stops reading early (client disconnect, translator error).
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 	var framed io.Reader = rc
 	// Zed's bridges do not set TTFT themselves (the Claude one only does on
 	// its TranslateResp passthrough), so the first frame read off the stream
