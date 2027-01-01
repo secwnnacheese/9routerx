@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/yanstd888/9routerx/internal/db"
+	"github.com/yanstd888/9routerx/internal/models"
 	"github.com/yanstd888/9routerx/internal/providers"
 	"github.com/yanstd888/9routerx/internal/proxy/oauth"
 )
@@ -722,5 +723,56 @@ func TestProbeHTTPClientRefusesBoundPoolWithoutUsableURL(t *testing.T) {
 	client, proxyURL, err := h.probeHTTPClient(data, nil)
 	if err == nil {
 		t.Fatalf("probe fell through to %q (client %v), want a refusal", proxyURL, client)
+	}
+}
+
+// CodeRabbit minors: the chat probe resolves projectId in the chat lane's
+// order with no invented default, and a persisted probe verdict never
+// leaves a previous probe's errorCode attached to a new outcome.
+func TestChatProbeProjectIDMatchesChatLaneOrder(t *testing.T) {
+	data := connectionProbeData{
+		ProjectID:            "stored-top",
+		ProviderSpecificData: map[string]any{"projectId": "stored-psd"},
+	}
+	if got := chatProbeProjectID(oauthProbeAttempt{projectID: "proved"}, data); got != "proved" {
+		t.Errorf("proved project = %q, want proved", got)
+	}
+	if got := chatProbeProjectID(oauthProbeAttempt{}, data); got != "stored-top" {
+		t.Errorf("stored project = %q, want stored-top (chat reads top-level first)", got)
+	}
+	data.ProjectID = ""
+	if got := chatProbeProjectID(oauthProbeAttempt{}, data); got != "stored-psd" {
+		t.Errorf("psd project = %q, want stored-psd", got)
+	}
+	if got := chatProbeProjectID(oauthProbeAttempt{}, connectionProbeData{}); got != "" {
+		t.Errorf("unknown project = %q, want empty (no invented default)", got)
+	}
+}
+
+func TestPersistProbeResultClearsStaleErrorCode(t *testing.T) {
+	repo, cleanup := setupProbeTestDB(t)
+	defer cleanup()
+	const id = "probe-errorcode"
+	data := `{"apiKey":"sk-x","testStatus":"error","lastError":"old","errorCode":429}`
+	if err := repo.CreateProviderConnectionFull(id, "openai", "apikey", "X", nil, data); err != nil {
+		t.Fatalf("create connection: %v", err)
+	}
+	h := &DashboardHandler{Repo: repo}
+	conn := &models.ProviderConnection{ID: id, Provider: "openai"}
+
+	// A later success clears the stale code with the stale error.
+	raw := map[string]any{"testStatus": "error", "lastError": "old", "errorCode": float64(429)}
+	h.persistProbeResult(conn, raw, probeOutcome{valid: true})
+	if raw["errorCode"] != nil || raw["lastError"] != nil {
+		t.Errorf("success left stale error fields: %v", raw)
+	}
+	// A later failure without an HTTP status must not inherit the old code.
+	raw = map[string]any{"testStatus": "error", "lastError": "old", "errorCode": float64(429)}
+	h.persistProbeResult(conn, raw, probeOutcome{message: "dial timeout"})
+	if raw["errorCode"] != nil {
+		t.Errorf("status-less failure kept stale errorCode: %v", raw)
+	}
+	if raw["lastError"] != "dial timeout" {
+		t.Errorf("lastError = %v, want the new error", raw["lastError"])
 	}
 }

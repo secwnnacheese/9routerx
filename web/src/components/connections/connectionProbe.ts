@@ -43,6 +43,11 @@ export function supportsChatProbe(providerId: string): boolean {
  * pass is never read as proof for every model on the connection.
  */
 export function chatProbeLabel(res: ProbeResponse | null | undefined): string {
+  // An auth failure never reaches the chat lane; naming it "Chat not
+  // tested" would hide the actual verdict behind a neutral label.
+  if (res && res.valid === false && !res.chatTested) {
+    return `Auth failed — ${formatApiError(res.error, 'Test failed')} (chat not tested)`
+  }
   if (!res?.chatTested) return res?.note ?? 'Chat not tested'
   const who = [res.servingProvider, res.probeModel, res.probeHost].filter(Boolean).join(' · ')
   if (res.valid) return `Chat OK — ${who} (1-token probe; other models not tested)`

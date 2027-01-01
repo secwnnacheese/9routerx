@@ -785,7 +785,13 @@ func (h *DashboardHandler) probeOAuthConnectionOpts(ctx context.Context, conn *m
 			if !probeChat {
 				return probeOutcome{valid: true, refreshed: wasRefreshed, tokens: toks, kind: "auth-loadCodeAssist", message: "Auth OK via loadCodeAssist; chat not tested"}
 			}
-			return probeCloudCodeChat(ctx, client, provider, token, chatProbeProjectID(attempt, data), wasRefreshed, toks)
+			projectID := chatProbeProjectID(attempt, data)
+			if projectID == "" {
+				// The chat lane bails without a project ID; probing a
+				// made-up default would test a lane chat never sends.
+				return probeOutcome{message: "Auth OK via loadCodeAssist but no projectId is known; the chat lane cannot serve without one (chat not tested)", refreshed: wasRefreshed, tokens: toks, kind: "auth-loadCodeAssist"}
+			}
+			return probeCloudCodeChat(ctx, client, provider, token, projectID, wasRefreshed, toks)
 		}
 		attempt := probeCloudCodeAssist(ctx, client, provider, accessToken)
 		if attempt.valid {
@@ -1076,21 +1082,21 @@ func probeCloudCodeAssist(ctx context.Context, client *http.Client, provider, ac
 	return oauthProbeAttempt{status: status, message: probeProviderErrorMessage(body, fmt.Sprintf("API returned %d", status))}
 }
 
-// chatProbeProjectID resolves the project the chat envelope carries: the
-// one loadCodeAssist just proved, else the stored one, else the same
-// "antigravity" default the model-catalogue fetch uses. The probe never
-// onboards — provisioning is a side effect a test button must not have.
+// chatProbeProjectID resolves the project the chat envelope carries, in
+// the chat lane's own order: the one loadCodeAssist just proved, else the
+// stored top-level projectId, else providerSpecificData.projectId
+// (projectIDFromConnData reads them in that order). There is no default:
+// chat bails without a project ID, so inventing one would probe a lane
+// that never serves. The probe never onboards — provisioning is a side
+// effect a test button must not have.
 func chatProbeProjectID(attempt oauthProbeAttempt, data connectionProbeData) string {
 	if attempt.projectID != "" {
 		return attempt.projectID
 	}
-	if pid := psdStr(data.ProviderSpecificData, "projectId"); pid != "" {
-		return pid
-	}
 	if data.ProjectID != "" {
 		return data.ProjectID
 	}
-	return "antigravity"
+	return psdStr(data.ProviderSpecificData, "projectId")
 }
 
 // probeCloudCodeChat runs the opt-in chat probe: exactly one
@@ -1214,6 +1220,7 @@ func connectionTokenExpired(provider string, data connectionProbeData) bool {
 func (h *DashboardHandler) persistProbeResult(conn *models.ProviderConnection, raw map[string]any, out probeOutcome) {
 	if out.valid {
 		raw["testStatus"] = "active"
+		raw["errorCode"] = nil
 		if out.message != "" && !out.noteOnly {
 			// Soft success (e.g. grok-cli 402): keep the connection active and
 			// surface the message as a warning, like upstream.
@@ -1231,6 +1238,7 @@ func (h *DashboardHandler) persistProbeResult(conn *models.ProviderConnection, r
 		if curErr, _ := raw["lastError"].(string); curErr == "Provider test not supported" {
 			raw["lastError"] = nil
 			raw["lastErrorAt"] = nil
+			raw["errorCode"] = nil
 		}
 	} else {
 		raw["testStatus"] = "error"
@@ -1238,6 +1246,10 @@ func (h *DashboardHandler) persistProbeResult(conn *models.ProviderConnection, r
 		raw["lastErrorAt"] = time.Now().UTC().Format(time.RFC3339)
 		if out.status > 0 {
 			raw["errorCode"] = out.status
+		} else {
+			// No HTTP status this time: a previous probe's code must
+			// not stay attached to the new error.
+			raw["errorCode"] = nil
 		}
 	}
 

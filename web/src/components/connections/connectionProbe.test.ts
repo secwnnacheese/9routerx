@@ -195,5 +195,14 @@ describe('chat probe opt-in', () => {
     expect(
       chatProbeLabel({ valid: false, chatTested: true, servingProvider: 'antigravity', error: 'HTTP 429' })
     ).toContain('Chat failed')
+    // An auth failure is labelled as one, not hidden as "Chat not tested".
+    const authLabel = chatProbeLabel({
+      valid: false,
+      chatTested: false,
+      probeKind: 'auth-loadCodeAssist',
+      error: 'Token invalid or revoked'
+    })
+    expect(authLabel).toContain('Auth failed')
+    expect(authLabel).toContain('Token invalid or revoked')
   })
 })
