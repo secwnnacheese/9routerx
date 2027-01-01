@@ -1079,14 +1079,14 @@ type databaseExport struct {
 }
 
 // hashLegacyKeyForExport rewrites one exported apiKeys row from legacy
-// plaintext to the hash-only shape. Rows already hashed (verifier present
-// or sentinel key) pass through unchanged.
+// plaintext to the hash-only shape. A sentinel/masked key passes through
+// unchanged. A plaintext key is ALWAYS rewritten — including the mixed
+// row that also carries a keyHash: the verifier's presence must not let
+// the usable secret ride along in the export file. The plaintext is the
+// authoritative secret, so verifier and lookup are recomputed from it.
 func hashLegacyKeyForExport(row map[string]any) error {
 	key, _ := row["key"].(string)
 	if key == "" || strings.HasPrefix(key, "\x00argon2id:") || strings.HasPrefix(key, "sxb1-masked:") {
-		return nil
-	}
-	if hash, _ := row["keyHash"].(string); hash != "" {
 		return nil
 	}
 	verifier, err := keikey.Hash(key)

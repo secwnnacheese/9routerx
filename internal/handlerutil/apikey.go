@@ -12,11 +12,20 @@ import "strings"
 //
 // Keys too short to have a distinguishing tail collapse to a fixed "***" — they
 // are never real keys, and the previous "***" sentinel is kept so existing
-// no-key usage rows stay in the same bucket instead of splitting.
+// no-key usage rows stay in the same bucket instead of splitting. The
+// revealed head+tail must never cover the whole key: at 9–12 runes the
+// old 8+4 reveal overlapped and disclosed every character, and below 24
+// runes a shorter 4+2 reveal keeps less than half the key visible. Real
+// minted keys are far longer and keep the historical 8+4 shape, so
+// existing usage buckets do not split.
 func MaskAPIKey(key string) string {
 	trimmed := strings.TrimSpace(key)
-	if RuneCount(trimmed) <= 8 {
+	switch n := RuneCount(trimmed); {
+	case n <= 12:
 		return "***"
+	case n < 24:
+		return RunePrefix(trimmed, 4) + "***" + RuneSuffix(trimmed, 2)
+	default:
+		return RunePrefix(trimmed, 8) + "***" + RuneSuffix(trimmed, 4)
 	}
-	return RunePrefix(trimmed, 8) + "***" + RuneSuffix(trimmed, 4)
 }
