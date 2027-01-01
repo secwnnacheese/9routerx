@@ -362,6 +362,52 @@ func TestHandleUpdateSettings_RejectsSSOAuthMode(t *testing.T) {
 	}
 }
 
+// TestLegacySSOStoredMode_LoginPageAndSaves pins the recovery path for a
+// stored legacy SSO mode: auth status reports the effective password mode
+// (so the login page shows the password form), and a profile save that
+// round-trips the stored value unchanged is not rejected wholesale.
+func TestLegacySSOStoredMode_LoginPageAndSaves(t *testing.T) {
+	authTestEnv(t)
+	repo, cleanup := setupTestDB(t)
+	defer cleanup()
+	h := NewDashboardHandler(repo)
+	if err := repo.UpdateSettingsRaw(map[string]any{
+		"authMode":         "oidc",
+		"oidcIssuerUrl":    "https://idp.example.com",
+		"oidcClientId":     "client-id",
+		"oidcClientSecret": "client-secret",
+	}); err != nil {
+		t.Fatalf("seed legacy sso: %v", err)
+	}
+
+	rec := httptest.NewRecorder()
+	h.HandleAuthStatus(rec, httptest.NewRequest(http.MethodGet, "/api/auth/status", nil))
+	var status map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil {
+		t.Fatalf("decode status: %v", err)
+	}
+	if status["authMode"] != "password" {
+		t.Errorf("authMode = %v, want effective password for stored legacy oidc", status["authMode"])
+	}
+	if status["oidcConfigured"] != true {
+		t.Errorf("oidcConfigured = %v, want true (stored config still reported)", status["oidcConfigured"])
+	}
+
+	put := func(body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPut, "/api/settings", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		r := httptest.NewRecorder()
+		h.HandleUpdateSettings(r, req)
+		return r
+	}
+	if r := put(`{"authMode":"oidc","theme":"dark"}`); r.Code != http.StatusOK {
+		t.Errorf("unchanged legacy authMode save: got %d, want 200: %s", r.Code, r.Body.String())
+	}
+	if r := put(`{"authMode":"saml"}`); r.Code != http.StatusBadRequest {
+		t.Errorf("switching legacy oidc to saml: got %d, want 400: %s", r.Code, r.Body.String())
+	}
+}
+
 func TestHandleAuthStatus_SSOFlagsAndIdentity(t *testing.T) {
 	authTestEnv(t)
 	repo, cleanup := setupTestDB(t)

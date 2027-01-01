@@ -41,6 +41,26 @@ func TestRetryAfterWait_ProviderResetFormats(t *testing.T) {
 		{"x-ratelimit-reset epoch ms", http.Header{"X-Ratelimit-Reset": {fmt.Sprint(now.Add(time.Hour).UnixMilli())}}, rateLimitedBody, time.Hour},
 		{"ratelimit-reset delta", http.Header{"Ratelimit-Reset": {"120"}}, rateLimitedBody, 2 * time.Minute},
 		{"retry-after-ms header", http.Header{"Retry-After-Ms": {"45000"}}, rateLimitedBody, 45 * time.Second},
+		// Groq-style: every window's reset is sent, only the token window
+		// is exhausted. The explicit Retry-After (and the remaining
+		// headers) must keep the wait at 2s, not the 3h request reset.
+		{"groq explicit retry-after beats non-exhausted window", http.Header{
+			"Retry-After":                    {"2"},
+			"X-Ratelimit-Remaining-Requests": {"14370"},
+			"X-Ratelimit-Reset-Requests":     {"3h"},
+			"X-Ratelimit-Remaining-Tokens":   {"0"},
+			"X-Ratelimit-Reset-Tokens":       {"2s"},
+		}, rateLimitedBody, 2 * time.Second},
+		{"non-exhausted window skipped without retry-after", http.Header{
+			"X-Ratelimit-Remaining-Requests": {"14370"},
+			"X-Ratelimit-Reset-Requests":     {"3h"},
+			"X-Ratelimit-Remaining-Tokens":   {"0"},
+			"X-Ratelimit-Reset-Tokens":       {"2s"},
+		}, rateLimitedBody, 2 * time.Second},
+		{"reset-only windows keep longest", http.Header{
+			"X-Ratelimit-Reset-Requests": {"3h"},
+			"X-Ratelimit-Reset-Tokens":   {"2s"},
+		}, rateLimitedBody, 3 * time.Hour},
 		{"numeric retry_after seconds", nil, `{"error":{"message":"rate limited","retry_after":180}}`, 3 * time.Minute},
 		{"numeric retryAfter seconds", nil, `{"error":{"message":"rate limited","retryAfter":90}}`, 90 * time.Second},
 		{"numeric retry_after_ms", nil, `{"error":{"message":"rate limited","retry_after_ms":90000}}`, 90 * time.Second},

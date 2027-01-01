@@ -340,8 +340,12 @@ func (h *DashboardHandler) HandleAuthStatus(w http.ResponseWriter, r *http.Reque
 	}
 	noStore(w)
 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
-		"requireLogin":   auth.RequireLogin(h.Repo),
-		"authMode":       stringOr(raw, "authMode", "password"),
+		"requireLogin": auth.RequireLogin(h.Repo),
+		// Effective mode, not the stored one: a legacy stored SSO mode has
+		// no login flow in this build and password login stays available
+		// (ssoPasswordDisabled), so reporting "sso" here would make the
+		// login page hide the only working form.
+		"authMode":       effectiveAuthMode(raw),
 		"ssoType":        stringOr(raw, "ssoType", "oidc"),
 		"oidcConfigured": oidcConfigured(raw),
 		"oidcLoginLabel": loginLabel(raw, "oidcLoginLabel", "Sign in with OIDC"),
@@ -443,6 +447,18 @@ func writeLoginLocked(w http.ResponseWriter, retryAfter int) {
 // (validateAuthModeUpdate in settings.go).
 func ssoPasswordDisabled(raw map[string]any) (string, bool) {
 	return "", false
+}
+
+// effectiveAuthMode is the mode the login page can actually act on. Stored
+// SSO modes (legacy DB, imported bundle) collapse to password, matching
+// ssoPasswordDisabled; anything else passes through.
+func effectiveAuthMode(raw map[string]any) string {
+	switch strings.ToLower(strings.TrimSpace(stringOr(raw, "authMode", "password"))) {
+	case "sso", "oidc", "saml", "both":
+		return "password"
+	default:
+		return stringOr(raw, "authMode", "password")
+	}
 }
 
 // ssoTypeOf resolves the active SSO flavor, defaulting to oidc unless the

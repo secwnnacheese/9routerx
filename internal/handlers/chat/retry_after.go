@@ -273,9 +273,25 @@ func retryAfterWait(ue *upstreamError) (time.Duration, bool) {
 			longest, found = d, true
 		}
 	}
-	note(parseRetryAfterHeader(ue.Header.Get("Retry-After")))
-	note(rateLimitResetHeaderWait(ue.Header))
-	note(retryInfoDelay(ue.Body))
+	// An explicit retry instruction (Retry-After, retry-after-ms, RetryInfo)
+	// is the provider naming the wait for the window that actually refused.
+	// The x-ratelimit-reset-* headers describe every quota window, including
+	// ones with capacity left, so they must not extend an explicit wait: a
+	// 2s token-window limit would otherwise park the connection for the 3h
+	// request-window reset.
+	explicit := false
+	noteExplicit := func(d time.Duration, ok bool) {
+		if ok {
+			explicit = true
+		}
+		note(d, ok)
+	}
+	noteExplicit(parseRetryAfterHeader(ue.Header.Get("Retry-After")))
+	noteExplicit(retryAfterMsWait(ue.Header))
+	noteExplicit(retryInfoDelay(ue.Body))
+	if !explicit {
+		note(rateLimitResetHeaderWait(ue.Header))
+	}
 	note(bodyResetWait(ue.Body))
 	// extractRetryAfter already resolves quotaResetDelay, "Resets in X" and the
 	// retryAfter/retry_after/resetsAt/resets_at string fields; re-reading its
@@ -285,11 +301,14 @@ func retryAfterWait(ue *upstreamError) (time.Duration, bool) {
 }
 
 // rateLimitResetHeaderWait reads the reset headers OpenAI-compatible
-// gateways (Synthetic among them) send instead of, or alongside,
-// Retry-After: x-ratelimit-reset-requests / -tokens as a duration ("6m0s"),
-// x-ratelimit-reset as an epoch instant, the IETF ratelimit-reset as
-// delta-seconds, and retry-after-ms. The longest usable value wins, like
-// every other carrier in retryAfterWait.
+// gateways (Synthetic among them) send instead of Retry-After:
+// x-ratelimit-reset-requests / -tokens as a duration ("6m0s"),
+// x-ratelimit-reset as an epoch instant, and the IETF ratelimit-reset as
+// delta-seconds. The longest usable value wins, like every other carrier
+// in retryAfterWait — except a window whose matching remaining header is
+// still positive: that window did not refuse the request, so its reset
+// must not park the connection. With no remaining header the reset-only
+// behavior is kept.
 func rateLimitResetHeaderWait(header http.Header) (time.Duration, bool) {
 	if header == nil {
 		return 0, false
@@ -303,19 +322,62 @@ func rateLimitResetHeaderWait(header http.Header) (time.Duration, bool) {
 		name := strings.ToLower(key)
 		switch name {
 		case "x-ratelimit-reset", "x-ratelimit-reset-requests", "x-ratelimit-reset-tokens",
-			"ratelimit-reset", "retry-after-ms":
+			"ratelimit-reset":
 		default:
 			continue
 		}
+		if rateLimitWindowHasCapacity(header, name) {
+			continue
+		}
 		for _, v := range values {
-			var d time.Duration
-			var ok bool
-			if name == "retry-after-ms" {
-				d, ok = parseMillisValue(v)
-			} else {
-				d, ok = parseResetValue(v)
+			if d, ok := parseResetValue(v); ok && d > longest {
+				longest, found = d, true
 			}
-			if ok && d > longest {
+		}
+	}
+	return longest, found
+}
+
+// rateLimitWindowHasCapacity reports whether the remaining header matching
+// a reset header is present and positive.
+func rateLimitWindowHasCapacity(header http.Header, resetName string) bool {
+	var remainingName string
+	switch resetName {
+	case "x-ratelimit-reset-requests":
+		remainingName = "x-ratelimit-remaining-requests"
+	case "x-ratelimit-reset-tokens":
+		remainingName = "x-ratelimit-remaining-tokens"
+	case "x-ratelimit-reset":
+		remainingName = "x-ratelimit-remaining"
+	case "ratelimit-reset":
+		remainingName = "ratelimit-remaining"
+	default:
+		return false
+	}
+	for key, values := range header {
+		if strings.ToLower(key) != remainingName {
+			continue
+		}
+		for _, v := range values {
+			if n, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil && n > 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// retryAfterMsWait reads the retry-after-ms header, an explicit retry
+// instruction in milliseconds.
+func retryAfterMsWait(header http.Header) (time.Duration, bool) {
+	var longest time.Duration
+	found := false
+	for key, values := range header {
+		if strings.ToLower(key) != "retry-after-ms" {
+			continue
+		}
+		for _, v := range values {
+			if d, ok := parseMillisValue(v); ok && d > longest {
 				longest, found = d, true
 			}
 		}
