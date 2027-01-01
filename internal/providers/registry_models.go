@@ -259,7 +259,6 @@ var ProviderModels = map[string][]string{
 	// open-sse registry gitlab-duo, pinned 632d84f5).
 	"gitlab":                 {"claude-sonnet-4-6", "claude-haiku-4-5"},
 	"gld":                    {"claude-sonnet-4-6", "claude-haiku-4-5"},
-	"ovh":                    {"Qwen3.6-27B", "Qwen3.8-27B", "Qwen3.5-397B-A17B", "gpt-oss-120b", "gpt-oss-20b", "Mistral-Small-3.2-24B-Instruct-2506", "Meta-Llama-3_3-70B-Instruct", "Qwen2.5-VL-72B-Instruct"},
 	"ai21":                   {"jamba-large-1.7", "jamba-mini-2"},
 	"codestral":              {"codestral-2508", "codestral-latest"},
 	"writer":                 {"palmyra-x5", "palmyra-x4"},

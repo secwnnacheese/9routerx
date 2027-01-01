@@ -482,7 +482,7 @@ export const FALLBACK_CATALOG = {
       "base_url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
       "openai_compatible": true,
       "keyless": true,
-      "ninerouterx_id": "ovh",
+      "ninerouterx_id": null,
       "free_type": "permanent",
       "limits": "2 requests/minute per IP per model anonymously; 400/minute per project with a key",
       "requires": {

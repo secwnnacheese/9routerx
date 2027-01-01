@@ -136,26 +136,7 @@ func DowngradeJsonSchemaToJSONObject(body []byte) []byte {
 	return body
 }
 
-func applyOVHRules(req *Request) error {
-	if req == nil || req.Config == nil {
-		return fmt.Errorf("ovh: missing request config")
-	}
-	if req.Provider != "ovh" {
-		return nil
-	}
-	return waitOVHModel(req.Ctx, req.ModelName)
-}
-
-func ForwardOVH(w http.ResponseWriter, req *Request) error {
-	return ForwardOpenAI(w, req)
-}
-
 func ForwardOpenAI(w http.ResponseWriter, req *Request) error {
-	if req.Provider == "ovh" {
-		if err := applyOVHRules(req); err != nil {
-			return err
-		}
-	}
 	// Provider-scoped param rules from upstream paramSupport strip unsupported
 	// params on the outgoing body (executors/default.js:91). The openai rule
 	// renames max_tokens because current OpenAI models answer 400 "Use
