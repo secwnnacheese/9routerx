@@ -335,15 +335,12 @@ DELETE /api/teams/{id}                  Archive — history keeps its attributio
 GET    /api/teams/{id}/usage
 ```
 
-### MCP and A2A
+### MCP
 
 Agent integrations served by the gateway itself:
 
 ```text
 POST /api/mcp                           Model Context Protocol server endpoint
-GET  /.well-known/agent.json            A2A agent card
-POST /api/a2a                           A2A JSON-RPC endpoint
-GET  /api/a2a/status                    A2A status
 ```
 
 ### OAuth

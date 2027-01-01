@@ -13,7 +13,7 @@ I kept juggling separate endpoints, keys and rate limits for different providers
 - Subscription → cheap → free cascade, with failover when a provider is rate-limited.
 - Per-key budgets and scopes, so a key given to a coding agent cannot spend everything.
 - Token saving on tool output before the request leaves the machine.
-- OpenAI, Anthropic, Responses, embeddings, Ollama-compatible, MCP and A2A routes.
+- OpenAI, Anthropic, Responses, embeddings, Ollama-compatible, MCP routes.
 
 It runs on `127.0.0.1:20128` by default. Free and keyless providers are included; paid providers use your own keys.
 

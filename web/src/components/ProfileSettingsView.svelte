@@ -1980,7 +1980,7 @@
 
       <div class="space-y-3 text-xs">
         <p class="text-text-muted leading-relaxed">
-          {t('Appends a footer line to the end of every answer on the API-key lanes — Chat Completions, Claude Messages and Responses, streaming and non-streaming alike. Turns that only call tools or reason carry no answer text and are left untouched.')}
+          {t('Appends a footer line to the end of every answer on the API-key lanes — Chat Completions, Claude Messages and Responses, streaming and non-streaming alike. Turns that only call tools or reason carry no answer text and are left untouched. Prerequisite: the server must also run with ROUTERX_WATERMARK=1 — without it this switch alone never injects the footer (a migrated upstream database cannot start stamping answers by itself).')}
         </p>
         <div class="space-y-1">
           <label for="watermark-text" class="block font-semibold text-text-main">{t('Footer text')}</label>

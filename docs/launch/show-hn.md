@@ -17,7 +17,7 @@ What it does:
 - Multi-provider routing with failover, per-key budgets and CIDR/endpoint scopes.
 - Token saving on tool output (compression, per-tool filters) before the request goes upstream.
 - Semantic and prompt caching, plus provider health and quota tracking.
-- OpenAI, Anthropic, Responses, embeddings, Ollama-compatible, MCP and A2A routes.
+- OpenAI, Anthropic, Responses, embeddings, Ollama-compatible, MCP routes.
 
 Honest limitations: this is a young, single-maintainer project. Provider integrations break when upstreams change. Web-cookie and browser lanes are opt-in and carry their own terms-of-service risk. The benchmark against OmniRoute and 9Router is still being re-run at the full request budget, so I am not quoting a final number yet.
 
