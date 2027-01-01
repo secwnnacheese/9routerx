@@ -255,7 +255,6 @@ var ProviderAliasMap = map[string]string{
 	"ovh-kepler":         "ovh",
 	"cpw":                "copilot-web",
 	"ucd":                "uc-direct",
-	"horde":              "aihorde",
 	"river-ai":           "river",
 	"drex":               "nace",
 	"ooba":               "oobabooga",

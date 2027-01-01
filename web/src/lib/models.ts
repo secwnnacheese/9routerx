@@ -295,7 +295,6 @@ export const PROVIDER_ID_TO_ALIAS: Record<string, string> = {
   "workbuddy": "wb",
   "amazon-q": "aq",
   "maritalk": "maritalk",
-  "aihorde": "horde",
   "arena-ai": "arena",
   "atlara": "atlara",
   "grok-cli": "gcli",
