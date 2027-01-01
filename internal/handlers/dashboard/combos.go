@@ -63,10 +63,11 @@ func (h *DashboardHandler) HandleGetCombos(w http.ResponseWriter, r *http.Reques
 	for _, combo := range combos {
 		comboNames[combo.Name] = true
 	}
+	healthLoader := h.newComboHealthLoader()
 	for _, combo := range combos {
 		members, _ := comboModels(combo.Models)
 		combo.Families, combo.CrossFamily = models.ComboFamilies(members)
-		combo.MemberHealth = h.comboMemberHealth(members, comboNames)
+		combo.MemberHealth = healthLoader.health(members, comboNames)
 	}
 	handlerutil.WriteJSON(w, http.StatusOK, combos)
 }
