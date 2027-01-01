@@ -113,3 +113,29 @@ func TestUsageMetaJSONFallbackReasonNoneForComboHead(t *testing.T) {
 		t.Errorf("non-combo meta must omit fallbackReason; got %s", plain)
 	}
 }
+
+// CodeRabbit minor: fallbackReason is combo-only. A non-combo request whose
+// internal retry recorded a failed attempt must not carry the field, and a
+// combo row with no recorded attempts must not guess "none".
+func TestUsageMetaJSONFallbackReasonComboOnlyAndEvidenceBased(t *testing.T) {
+	rec := NewFallbackAttemptRecorder()
+	rec.Record(FallbackAttempt{Provider: "antigravity", Model: "gemini-helium-medium", StatusCode: 429})
+	rec.Record(FallbackAttempt{Provider: "antigravity", Model: "gemini-helium-medium", StatusCode: 200})
+	info := &UsageLogInfo{Provider: "antigravity", Model: "gemini-helium-medium", ConnectionID: "c-ag"}
+	nonCombo := usageMetaJSON(WithFallbackAttemptRecorder(context.Background(), rec), info)
+	if strings.Contains(nonCombo, "fallbackReason") {
+		t.Errorf("non-combo meta leaked fallbackReason; got %s", nonCombo)
+	}
+	// Combo named but recorder empty: no evidence, no "none".
+	empty := usageMetaJSON(
+		WithComboDispatch(WithFallbackAttemptRecorder(context.Background(), NewFallbackAttemptRecorder()), "combo-x"),
+		info)
+	if strings.Contains(empty, "fallbackReason") {
+		t.Errorf("combo meta with empty recorder guessed fallbackReason; got %s", empty)
+	}
+	// Combo named, recorder absent entirely: same.
+	absent := usageMetaJSON(WithComboDispatch(context.Background(), "combo-x"), info)
+	if strings.Contains(absent, "fallbackReason") {
+		t.Errorf("combo meta without recorder guessed fallbackReason; got %s", absent)
+	}
+}

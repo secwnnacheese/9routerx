@@ -393,6 +393,26 @@ func fallbackReasonFromAttempts(ctx context.Context, info *UsageLogInfo) string 
 	return strings.Join(parts, ";")
 }
 
+// fallbackReasonForUsage decides the fallbackReason a usage row carries.
+// It is a combo-only field: a non-combo request that retried internally
+// must not leak a combo fallback story into its row. "none" is evidence,
+// not a default — it is written only when the attempt recorder actually
+// saw attempts and none of them failed before the serving member. A combo
+// row with no recorded attempts (recorder absent or empty) omits the
+// field rather than guessing the head served.
+func fallbackReasonForUsage(ctx context.Context, info *UsageLogInfo, combo string) (string, bool) {
+	if combo == "" {
+		return "", false
+	}
+	if reason := fallbackReasonFromAttempts(ctx, info); reason != "" {
+		return reason, true
+	}
+	if rec := FallbackAttemptRecorderFrom(ctx); rec != nil && len(rec.Snapshot()) > 0 {
+		return "none", true
+	}
+	return "", false
+}
+
 // usageMetaJSON is the usageHistory meta column: serving provider+model+
 // connection always, plus requested model, combo, served member and the
 // fallback reason when earlier members failed — so a tail-served row can
@@ -419,12 +439,8 @@ func usageMetaJSON(ctx context.Context, info *UsageLogInfo) string {
 			meta["styleProfile"] = pattern
 		}
 	}
-	if reason := fallbackReasonFromAttempts(ctx, info); reason != "" {
+	if reason, present := fallbackReasonForUsage(ctx, info, combo); present {
 		meta["fallbackReason"] = reason
-	} else if combo != "" {
-		// Explicit, not absent: a combo row whose head served first must
-		// be distinguishable from a row written before fallback tracking.
-		meta["fallbackReason"] = "none"
 	}
 	encoded, err := json.Marshal(meta)
 	if err != nil {
@@ -492,10 +508,12 @@ func (h *ChatHandler) logUsage(ctx context.Context, info *UsageLogInfo, usage *t
 	if combo := comboDispatchFrom(ctx); combo != "" {
 		usageKVs = append(usageKVs, "combo", combo, "served_member", info.Provider+"/"+info.Model)
 	}
-	if reason := fallbackReasonFromAttempts(ctx, info); reason != "" {
+	comboName := comboDispatchFrom(ctx)
+	if comboName == "" {
+		comboName = info.ComboName
+	}
+	if reason, present := fallbackReasonForUsage(ctx, info, comboName); present {
 		usageKVs = append(usageKVs, "fallback_reason", reason)
-	} else if comboDispatchFrom(ctx) != "" || info.ComboName != "" {
-		usageKVs = append(usageKVs, "fallback_reason", "none")
 	}
 	if info.SavedTokens > 0 {
 		usageKVs = append(usageKVs, "compressed", fmt.Sprintf("%d->%d (%d%% saved)", info.OriginalInputTokens, info.OriginalInputTokens-info.SavedTokens, info.SavedPercent))
