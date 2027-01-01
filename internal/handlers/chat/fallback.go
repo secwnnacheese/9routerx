@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/yanstd888/9routerx/internal/db"
 	json "github.com/yanstd888/9routerx/internal/fastjson"
+	"github.com/yanstd888/9routerx/internal/handlers/shared"
 	"github.com/yanstd888/9routerx/internal/handlerutil"
 	"github.com/yanstd888/9routerx/internal/headroom"
 	"github.com/yanstd888/9routerx/internal/log"
@@ -1733,9 +1734,23 @@ func (h *ChatHandler) applyTokenSavers(ctx context.Context, body []byte, claudeN
 	}
 	out := body
 	var origTokens, savedTokens, savedPct int
+	// Tool-output compression: RTK when opted in, otherwise the
+	// substance-preserving NoiseFold fold when opted in. Never both —
+	// a body folded twice compounds lossiness for no extra saving.
+	compressToolOutput := func(body []byte) ([]byte, bool) { return body, false }
+	compressLabel := ""
 	if h.TokenSaver.RTKEnabled() {
 		rtkCfg := h.TokenSaver.RTKConfig()
-		if next, did := tokensaver.CompressMessagesWithConfig(out, rtkCfg); did {
+		compressToolOutput = func(body []byte) ([]byte, bool) {
+			return tokensaver.CompressMessagesWithConfig(body, rtkCfg)
+		}
+		compressLabel = "RTK compressed tool output"
+	} else if shared.NoiseFoldEnabled() {
+		compressToolOutput = tokensaver.NoiseFoldMessages
+		compressLabel = "NoiseFold folded tool output"
+	}
+	if compressLabel != "" {
+		if next, did := compressToolOutput(out); did {
 			origTokens = len(out) / 4
 			compressedTokens := len(next) / 4
 			savedTokens = origTokens - compressedTokens
@@ -1744,7 +1759,7 @@ func (h *ChatHandler) applyTokenSavers(ctx context.Context, body []byte, claudeN
 				savedPct = (savedTokens * 100) / origTokens
 			}
 			log.Info(
-				"token_saver", "RTK compressed tool output",
+				"token_saver", compressLabel,
 				"orig_est", origTokens,
 				"compressed_est", compressedTokens,
 				"saved_est", savedTokens,

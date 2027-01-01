@@ -273,6 +273,17 @@ func bodyMentionsToolOutput(body []byte) bool {
 // CompressMessagesWithConfig compresses tool_result content in LLM request bodies in-place using RTKConfig.
 // Returns modified body and true if any compression was applied.
 func CompressMessagesWithConfig(body []byte, cfg RTKConfig) ([]byte, bool) {
+	return compressMessagesWith(body, func(text string, command string) string {
+		return CompressTextWithCommand(text, command, cfg)
+	})
+}
+
+// compressMessagesWith walks tool-result content in a request body and
+// rewrites each eligible result with transform. Protected tools, error
+// results and results at or below MinCompressSize are never rewritten;
+// the transform receives the originating command resolved from the
+// matching tool call ("" when the call carries none).
+func compressMessagesWith(body []byte, transform func(text string, command string) string) ([]byte, bool) {
 	if !bodyMentionsToolOutput(body) {
 		return body, false
 	}
@@ -326,14 +337,14 @@ func CompressMessagesWithConfig(body []byte, cfg RTKConfig) ([]byte, bool) {
 				continue
 			}
 			if output, ok := msg["output"].(string); ok && len(output) > MinCompressSize {
-				msg["output"] = CompressTextWithCommand(output, command, cfg)
+				msg["output"] = transform(output, command)
 				compressed = true
 			} else if outputArr, ok := msg["output"].([]any); ok {
 				for _, part := range outputArr {
 					if partMap, ok := part.(map[string]any); ok {
 						if t, ok := partMap["type"].(string); ok && (t == "input_text" || t == "text") {
 							if text, ok := partMap["text"].(string); ok && len(text) > MinCompressSize {
-								partMap["text"] = CompressTextWithCommand(text, command, cfg)
+								partMap["text"] = transform(text, command)
 								compressed = true
 							}
 						}
@@ -361,14 +372,14 @@ func CompressMessagesWithConfig(body []byte, cfg RTKConfig) ([]byte, bool) {
 				continue
 			}
 			if content, ok := msg["content"].(string); ok && len(content) > MinCompressSize {
-				msg["content"] = CompressTextWithCommand(content, command, cfg)
+				msg["content"] = transform(content, command)
 				compressed = true
 			} else if contentArr, ok := msg["content"].([]any); ok {
 				for _, part := range contentArr {
 					if partMap, ok := part.(map[string]any); ok {
 						if t, ok := partMap["type"].(string); ok && t == "text" {
 							if text, ok := partMap["text"].(string); ok && len(text) > MinCompressSize {
-								partMap["text"] = CompressTextWithCommand(text, command, cfg)
+								partMap["text"] = transform(text, command)
 								compressed = true
 							}
 						}
@@ -406,18 +417,18 @@ func CompressMessagesWithConfig(body []byte, cfg RTKConfig) ([]byte, bool) {
 				}
 
 				if text, ok := block["text"].(string); ok && len(text) > MinCompressSize {
-					block["text"] = CompressTextWithCommand(text, command, cfg)
+					block["text"] = transform(text, command)
 					compressed = true
 				}
 				if content, ok := block["content"].(string); ok && len(content) > MinCompressSize {
-					block["content"] = CompressTextWithCommand(content, command, cfg)
+					block["content"] = transform(content, command)
 					compressed = true
 				} else if innerArr, ok := block["content"].([]any); ok {
 					for _, innerPart := range innerArr {
 						if innerBlock, ok := innerPart.(map[string]any); ok {
 							if innerBlock["type"] == "text" {
 								if text, ok := innerBlock["text"].(string); ok && len(text) > MinCompressSize {
-									innerBlock["text"] = CompressTextWithCommand(text, command, cfg)
+									innerBlock["text"] = transform(text, command)
 									compressed = true
 								}
 							}

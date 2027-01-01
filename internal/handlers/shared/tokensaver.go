@@ -108,6 +108,16 @@ func RTKOptedIn() bool {
 	return os.Getenv("ROUTERX_RTK") == "1"
 }
 
+// NoiseFoldEnabled reports the operator's explicit opt-in to the
+// substance-preserving NoiseFold tool-output fold (tokensaver.NoiseFoldText),
+// the replacement for RTK payload compression. It is env-only, default OFF,
+// mirroring the RTK guard: no stored setting can turn payload rewriting on
+// by itself. When both are opted in, RTK wins and NoiseFold does not run,
+// so a body is never folded twice.
+func NoiseFoldEnabled() bool {
+	return os.Getenv("9ROUTERX_NOISEFOLD") == "1"
+}
+
 // RTKEnabled reports whether RTK input compression is effectively on: the
 // stored/configured toggle AND the ROUTERX_RTK=1 opt-in. Every compression
 // path reads this, so the guard cannot be bypassed by a stored legacy true.

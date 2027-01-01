@@ -1007,7 +1007,7 @@ func resolveCompressionMode(ts *shared.TokenSaverConfig, savedTokens int) string
 	hasADHD := false
 
 	if ts != nil {
-		if ts.RTKEnabled() {
+		if ts.RTKEnabled() || shared.NoiseFoldEnabled() {
 			hasRTK = true
 		}
 		hasCaveman = ts.CavemanEnabled()
