@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/yanstd888/9routerx/internal/handlerutil"
+	"github.com/yanstd888/9routerx/internal/keikey"
 	"github.com/yanstd888/9routerx/internal/models"
 )
 
@@ -365,6 +366,57 @@ func (r *Repo) HashApiKeyRow(id, keyHash, lookupHash, keyDisplay string) error {
 		return fmt.Errorf("hash api key row %s: %w", id, errNoSuchApiKey)
 	}
 	return nil
+}
+
+// HashLegacyApiKeys converts every plaintext apiKeys row to the hash-only
+// form (argon2id verifier + lookup index + mask, sentinel in `key`) and
+// reports how many rows it converted. New keys are already issued hashed;
+// this is the migration for rows written while the plaintext column was the
+// primary path. The secret value itself does not change, so clients keep
+// authenticating; what ends is reading it back from the database, the
+// dashboard reveal, or an export. Callers gate it on the vault being active
+// (the operator's explicit security posture) — see app.MigrateVault.
+func (r *Repo) HashLegacyApiKeys(ctx context.Context) (int, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT id, key FROM apiKeys WHERE keyHash IS NULL OR keyHash = ''`)
+	if err != nil {
+		return 0, fmt.Errorf("hash legacy api keys: list: %w", err)
+	}
+	type legacy struct{ id, key string }
+	pending, err := func() ([]legacy, error) {
+		defer func() { _ = rows.Close() }()
+		var out []legacy
+		for rows.Next() {
+			var l legacy
+			if err := rows.Scan(&l.id, &l.key); err != nil {
+				return nil, fmt.Errorf("hash legacy api keys: scan: %w", err)
+			}
+			if l.key == "" || strings.HasPrefix(l.key, hashedKeyPrefix) || strings.HasPrefix(l.key, "sxb1-masked:") {
+				continue
+			}
+			out = append(out, l)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, fmt.Errorf("hash legacy api keys: list: %w", err)
+		}
+		return out, nil
+	}()
+	if err != nil {
+		return 0, err
+	}
+
+	converted := 0
+	for _, l := range pending {
+		verifier, err := keikey.Hash(l.key)
+		if err != nil {
+			return converted, fmt.Errorf("hash legacy api key %s: %w", l.id, err)
+		}
+		if err := r.HashApiKeyRow(l.id, verifier, keikey.LookupHash(l.key), handlerutil.MaskAPIKey(l.key)); err != nil {
+			return converted, err
+		}
+		converted++
+	}
+	return converted, nil
 }
 
 // GetApiKeyByID retrieves one key by its row id rather than by its secret.
