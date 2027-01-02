@@ -157,6 +157,33 @@ func TestParseWebCookieToolCallReply(t *testing.T) {
 	})
 }
 
+func TestParseWebCookieToolCallReplyFencedCleanup(t *testing.T) {
+	t.Run("keeps_ordinary_json_example", func(t *testing.T) {
+		text := "Here is the payload shape:\n```json\n{\"foo\": \"bar\", \"count\": 2}\n```\nNow calling:\n```tool_call\n{\"name\": \"run_cmd\", \"arguments\": {\"cmd\": \"pwd\"}}\n```\nDone."
+		content, calls := ParseWebCookieToolCallReply(text)
+		if len(calls) != 1 || calls[0].Name != "run_cmd" {
+			t.Fatalf("expected one run_cmd call, got %+v", calls)
+		}
+		if !strings.Contains(content, `{"foo": "bar", "count": 2}`) {
+			t.Errorf("ordinary json example fence was removed: %q", content)
+		}
+		if strings.Contains(content, "```tool_call") || strings.Contains(content, "run_cmd") {
+			t.Errorf("tool call fence was not removed: %q", content)
+		}
+	})
+
+	t.Run("removes_untagged_parsed_call", func(t *testing.T) {
+		text := "```\n{\"name\": \"run_cmd\", \"arguments\": {\"cmd\": \"pwd\"}}\n```"
+		content, calls := ParseWebCookieToolCallReply(text)
+		if len(calls) != 1 || calls[0].Name != "run_cmd" {
+			t.Fatalf("expected one run_cmd call, got %+v", calls)
+		}
+		if strings.Contains(content, "run_cmd") {
+			t.Errorf("untagged tool call fence was not removed: %q", content)
+		}
+	})
+}
+
 func TestParseWebCookieToolCallReplyStripsRawBraceCall(t *testing.T) {
 	text := "Here is the call: {\"name\": \"calc\", \"arguments\": {\"expr\": \"2+2\"}}"
 	content, calls := ParseWebCookieToolCallReply(text)

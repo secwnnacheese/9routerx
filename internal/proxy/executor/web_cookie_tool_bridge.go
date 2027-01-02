@@ -3,6 +3,7 @@ package executor
 
 import (
 	"fmt"
+	"reflect"
 	"regexp"
 	"strings"
 
@@ -318,7 +319,12 @@ func ParseWebCookieToolCallReply(text string) (content string, calls []WebCookie
 	cleaned := raw
 	if len(calls) > 0 {
 		cleaned = strings.ReplaceAll(cleaned, ToolMarker, "\n")
-		cleaned = fencedToolRe.ReplaceAllString(cleaned, "")
+		cleaned = fencedToolRe.ReplaceAllStringFunc(cleaned, func(m string) string {
+			if strings.HasPrefix(m, ToolFenceOpen) || fencedBlockIsParsedCall(m, calls) {
+				return ""
+			}
+			return m
+		})
 		// A regex cannot match balanced braces: find each `{"name"` start,
 		// then cut the full balanced object span the depth scan locates.
 		var kept strings.Builder
@@ -354,4 +360,27 @@ func ParseWebCookieToolCallReply(text string) (content string, calls []WebCookie
 	}
 
 	return cleaned, calls
+}
+
+// fencedBlockIsParsedCall reports whether a fenced block holds one of the tool
+// calls already parsed from the reply. A ```json example the model shows the
+// user must survive cleanup; only fences whose JSON really is a call go away.
+func fencedBlockIsParsedCall(block string, calls []WebCookieToolCall) bool {
+	m := fencedToolRe.FindStringSubmatch(block)
+	if len(m) < 2 {
+		return false
+	}
+	var probe WebCookieToolCall
+	if err := json.Unmarshal([]byte(m[1]), &probe); err != nil || probe.Name == "" {
+		return false
+	}
+	if probe.Arguments == nil {
+		probe.Arguments = map[string]any{}
+	}
+	for _, c := range calls {
+		if c.Name == probe.Name && reflect.DeepEqual(c.Arguments, probe.Arguments) {
+			return true
+		}
+	}
+	return false
 }
