@@ -87,3 +87,40 @@ func TestSSEUsageCapture_BoundsPending(t *testing.T) {
 		}
 	}
 }
+
+// TestSSEUsageCapture_MaxEventFollowedByDone pins that a valid event just under
+// maxUsageFrame is still recorded when the final read also carries [DONE].
+func TestSSEUsageCapture_MaxEventFollowedByDone(t *testing.T) {
+	bodySuffix := "data: [DONE]\n\n"
+	filler := maxUsageFrame
+	var event string
+	for {
+		event = usageEvent(filler, "\n")
+		if len(event) <= maxUsageFrame {
+			if len(event)+len(bodySuffix) > maxUsageFrame {
+				break
+			}
+			filler += maxUsageFrame - len(event) + 1
+			continue
+		}
+		filler -= len(event) - maxUsageFrame + 1
+	}
+	body := event + bodySuffix
+
+	ctx := translator.WithUsageCapture(context.Background())
+	rec := httptest.NewRecorder()
+	if err := sseStream(sseStreamOpts{
+		W: rec, Upstream: stepReader{strings.NewReader(body), 4096},
+		StartTime: time.Now(), Ctx: ctx,
+	}); err != nil {
+		t.Fatalf("sseStream: %v", err)
+	}
+	usage := translator.GetAndClearUsage(ctx)
+	if usage == nil {
+		t.Fatal("expected usage to be recorded, got nil")
+	}
+	if usage.PromptTokens != 5200 || usage.CompletionTokens != 180 || usage.GetCachedTokens() != 4096 {
+		t.Errorf("usage = %d/%d cached %d, want 5200/180 cached 4096",
+			usage.PromptTokens, usage.CompletionTokens, usage.GetCachedTokens())
+	}
+}
