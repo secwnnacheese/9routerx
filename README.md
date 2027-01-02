@@ -233,7 +233,9 @@ On Windows, `9routerx stop` terminates the process without a graceful drain; use
 
 ## Performance and Benchmark
 
-The latest published gateway benchmark (2026-12-16, mock upstream, median of 3 runs, non-streaming; 9RouterX 1.8.4, OmniRoute 3.8.55, 9Router 0.6.3) found:
+The latest in-process audit (2027-01-01, 9RouterX 1.14.0, repeated and crosschecked) found the request and stream path healthy overall: rate-limiter acquire+release at ~18.3k ops/s, stream inter-token latency p50 5.21 ms with 0.40 ms jitter, 1 MB body parse p50 20.55 ms, and warm start 168-213 ms. Two items are BAD: the optional `caveman` token saver at ~0.5 s per 1 MB body (p50 493.00 ms), and stream peek holding the first client byte for 5114.79 ms on a pathological 100 ms-drip upstream (the fast path adds +0.95 ms). Large bodies are the next watch item: 10 MB parse ~170 ms and ~100-120 MB transient heap per 9 MB request. Full ranked table and fix list: [Gateway benchmark](https://9routerx.yanstd.dev/benchmark.html).
+
+The older cross-gateway comparison (2026-12-16, mock upstream, median of 3 runs, non-streaming; 9RouterX 1.8.4, OmniRoute 3.8.55, 9Router 0.6.3) is historical and has not been re-run:
 
 - **9RouterX** started fastest (993 ms versus 4457 ms and 4675 ms) and had the smallest install on disk (54 MB versus 2033 MB and 63 MB).
 - **9Router** sustained much higher throughput: 190 req/s at c10 versus 23.4 req/s for 9RouterX.
