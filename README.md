@@ -25,6 +25,24 @@
 
 </div>
 
+## Sponsor Quickstart: Browser302 Cloud Browser
+
+<sub>Sponsored by Browser302 x Proxy302. This section is paid placement, not a technical endorsement by the 9RouterX maintainer.</sub>
+
+If your agent also needs a real browser, Browser302 offers a cloud Chromium workspace with a remote MCP server and dedicated residential IPs through Proxy302. Get an API key at [browser302.com](https://browser302.com/?ref=9routerx&utm_source=github&utm_campaign=9routerx), then connect it to Claude Code as a remote MCP server:
+
+```bash
+claude mcp add --transport http browser302 https://app.browser302.com/mcp --header "Authorization: Bearer <redacted>"
+```
+
+Or point Playwright/CDP at the cloud browser endpoint:
+
+```text
+wss://app.browser302.com/cdp/b302_YOUR_API_KEY/auto?country=US&humanize=guard
+```
+
+Replace `YOUR_API_KEY` with your own Browser302 key and keep it out of source control. See the [Browser302 site](https://browser302.com/?ref=9routerx&utm_source=github&utm_campaign=9routerx) for current pricing and terms.
+
 ## Built with SubQ Savant
 This repo is developed with a coding agent driven by SubQ Savant 1.4. Since December 8, 2026: 9.7B tokens, 99.1K requests, daily peak of 2.2B tokens (Dec 12), and 485 commits merged through the Savant API.
 
