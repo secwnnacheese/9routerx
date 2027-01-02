@@ -48,8 +48,11 @@ func ScanCycle(ctx context.Context, lister PoolLister, deleter PoolDeleter, bind
 		bound = bindings.CountProxyPoolBindings()
 	}
 	for _, pool := range pools {
-		if pool == nil || ctx.Err() != nil {
+		if pool == nil {
 			continue
+		}
+		if ctx.Err() != nil {
+			return res
 		}
 		id, _ := pool["id"].(string)
 		if id == "" {
@@ -75,6 +78,11 @@ func ScanCycle(ctx context.Context, lister PoolLister, deleter PoolDeleter, bind
 			if prober.Probe(ctx, u) {
 				alive = true
 				break
+			}
+			if ctx.Err() != nil {
+				// Cancelled mid-probe: the failure says nothing about the
+				// pool, so abort the cycle without recording or deleting.
+				return res
 			}
 		}
 		if alive {
