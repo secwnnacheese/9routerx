@@ -177,6 +177,15 @@ func (h *OAuthHandler) HandleOAuthKiroSocialAuthorize(w http.ResponseWriter, r *
 	})
 }
 
+// kiroSocialHTTPClient bounds the social token exchange like the sibling
+// Kiro import clients; http.DefaultClient has no timeout, so a stalled
+// upstream would hang the handler until the browser disconnects.
+var kiroSocialHTTPClient = &http.Client{Timeout: 15 * time.Second}
+
+// kiroSocialExchangeURL is a var so handler tests can point the exchange at a
+// local upstream.
+var kiroSocialExchangeURL = "https://prod.us-east-1.auth.desktop.kiro.dev/oauth/token"
+
 // HandleOAuthKiroSocialExchange exchanges auth code for Kiro tokens.
 // POST /api/oauth/kiro/social-exchange
 // Upstream parity (KiroService.exchangeSocialCode): the desktop auth service
@@ -218,7 +227,7 @@ func (h *OAuthHandler) HandleOAuthKiroSocialExchange(w http.ResponseWriter, r *h
 		return
 	}
 	tokenReq, err := http.NewRequestWithContext(r.Context(), http.MethodPost,
-		"https://prod.us-east-1.auth.desktop.kiro.dev/oauth/token",
+		kiroSocialExchangeURL,
 		bytes.NewReader(exchangePayload))
 	if err != nil {
 		log.Error("oauth", "kiro social token exchange request failed", "error", err)
@@ -226,7 +235,7 @@ func (h *OAuthHandler) HandleOAuthKiroSocialExchange(w http.ResponseWriter, r *h
 		return
 	}
 	tokenReq.Header.Set("Content-Type", "application/json")
-	tokenResp, err := http.DefaultClient.Do(tokenReq)
+	tokenResp, err := kiroSocialHTTPClient.Do(tokenReq)
 	if err != nil {
 		log.Error("oauth", "kiro social token exchange request failed", "error", err)
 		handlerutil.WriteJSONError(w, http.StatusBadGateway, "token exchange failed")
