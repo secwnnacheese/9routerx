@@ -227,10 +227,11 @@ func opencodeServerAnswer(ctx context.Context, w http.ResponseWriter, req *Reque
 	if len(calls) > 0 {
 		finish = "tool_calls"
 	}
-	usage := result.Info.Tokens.usage()
-	if usage != nil {
-		translator.SetUsage(ctx, usage)
+	internalUsage := result.Info.Tokens.internalUsage()
+	if internalUsage != nil {
+		translator.SetUsage(ctx, internalUsage)
 	}
+	usage := result.Info.Tokens.chatUsage()
 	response := map[string]any{
 		"id":      "ocs-" + result.Info.ID,
 		"object":  "chat.completion",
