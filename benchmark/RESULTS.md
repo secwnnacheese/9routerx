@@ -16,10 +16,12 @@ Go proxy builds were smaller, and quotes of those sizes are historical.
 
 ## In-process performance audit (2027-01-01)
 
-Measured on `main` at `941a92a7` (VERSION 1.14.0) with the integration/perf
-harness, repeated, and key items crosschecked a third time. Verdict: **HEALTHY
-on the request/stream path, WARY overall**. The only measured BAD item is the
-`caveman` token saver (p50 493.00 ms at 1 MB; third run 497.90 ms, within 1 %).
+Measured on `main` at `941a92a7` (VERSION 1.14.0) with an external, uncommitted
+integration/perf harness, repeated, and key items crosschecked a third time.
+Verdict: **HEALTHY on the request/stream path, WARY overall**. Two measured
+items are BAD: the `caveman` token saver (p50 493.00 ms at 1 MB; third run
+497.90 ms, within 1 %) and stream peek on a pathological 100 ms-drip upstream
+(5114.79 ms held before the first client byte; the fast path adds +0.95 ms).
 Large bodies are the next watch item: 1 MB parse p50 20.55 ms, 10 230 KB parse
 p50 169.54 ms, and ~100-120 MB transient heap per 9 MB concurrent request.
 

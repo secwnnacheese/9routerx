@@ -14,12 +14,15 @@ not comparable with the audit.
 ## In-process performance audit (2027-01-01)
 
 Measured on `main` at `941a92a7` (VERSION 1.14.0, `v1.14.0-561-g941a92a7`) with
-the repository's integration/perf harness, then repeated. Key items were run a
-third time in a separate worktree at the same commit; the agreement table below
-is that third run against the first two.
+an external, uncommitted integration/perf harness (method and every number are
+in the tables below), then repeated. Key items were run a third time in a
+separate worktree at the same commit; the agreement table below is that third
+run against the first two.
 
-**Overall verdict: HEALTHY on the request/stream path, WARY overall.** One item
-is BAD: the `caveman` token saver. Large bodies are the other watch item.
+**Overall verdict: HEALTHY on the request/stream path, WARY overall.** Two
+measured items are BAD: the `caveman` token saver, and stream peek holding the
+first client byte for 5114.79 ms on a pathological 100 ms-drip upstream. Large
+bodies are the other watch item.
 
 Hardware and setup: AMD Ryzen 5 7600X (6C/12T), 47.15 GB RAM, Windows 11,
 go1.27.5 windows/amd64, `CGO_ENABLED=0`, no gcc (`go test -race` not runnable),
