@@ -19,10 +19,11 @@ func TestOmniRoutePort_StableCounts(t *testing.T) {
 	if got := len(OmniRouteProviderModels); got < 58 {
 		t.Fatalf("OmniRoute model catalog keys = %d, want at least 58", got)
 	}
-	// 413 local registry entries before the port (venice-free, ACP lanes,
-	// sponsor-slot placeholders and aihorde, ovh and uncloseai pruned) + 145 ported.
-	if got := len(ProviderRegistry); got != 413+145 {
-		t.Fatalf("ProviderRegistry = %d, want %d", got, 416+145)
+	// 414 local registry entries before the port (venice-free, ACP lanes,
+	// sponsor-slot placeholders and aihorde, ovh and uncloseai pruned;
+	// aiapi-network added upstream) + 145 ported.
+	if got := len(ProviderRegistry); got != 414+145 {
+		t.Fatalf("ProviderRegistry = %d, want %d", got, 414+145)
 	}
 	// Every excluded id stays out of the live registry.
 	for omID, why := range OmniRouteExcludedIDs {

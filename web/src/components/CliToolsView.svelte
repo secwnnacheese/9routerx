@@ -150,7 +150,7 @@
         'Open Cursor Settings > Models.',
         `Under OpenAI API Key: enter your 9RouterX API Key.`,
         `Click Override OpenAI Base URL and enter: ${localOrigin}/v1`,
-        'Enable your favorite models in the Cursor model list.',
+        t('Enable your favorite models in the Cursor model list.'),
       ],
     },
     {
@@ -311,7 +311,7 @@
       color: '#D97757',
       configType: 'settings',
       instructions: [
-        'Add 9RouterX MCP servers to your claude_desktop_config.json.',
+        t('Add 9RouterX MCP servers to your claude_desktop_config.json.'),
         `Point MCP endpoints to ${localOrigin}/v1.`,
       ],
     },
@@ -554,15 +554,15 @@
   function getToolStatus(toolId: string) {
     const s = statuses[toolId]
     if (!s) {
-      return { label: 'Guide', cls: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20' }
+      return { label: t('Guide'), cls: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20' }
     }
     if (s.installed) {
       if (s.has9Router) {
-        return { label: 'Connected', cls: 'bg-success/10 text-success border-success/20' }
+        return { label: t('Connected'), cls: 'bg-success/10 text-success border-success/20' }
       }
-      return { label: 'Not configured', cls: 'bg-warning/10 text-warning border-warning/20' }
+      return { label: t('Not configured'), cls: 'bg-warning/10 text-warning border-warning/20' }
     }
-    return { label: 'Not installed', cls: 'bg-surface-2 text-text-subtle border-border' }
+    return { label: t('Not installed'), cls: 'bg-surface-2 text-text-subtle border-border' }
   }
 </script>
 
@@ -576,7 +576,7 @@
         </div>
         <div>
           <h1 class="font-headline text-2xl sm:text-3xl font-bold text-text-main tracking-tight flex items-center gap-2">
-            CLI & IDE Tools
+            {t("CLI & IDE Tools")}
           </h1>
           <p class="font-body text-xs sm:text-sm text-text-muted">{t('Configure Cursor, Claude Code, Cline, and terminal agents to connect to 9RouterX')}</p>
         </div>
@@ -605,7 +605,7 @@
           ? 'bg-surface text-brand-500 shadow-sm'
           : 'text-text-muted hover:text-text-main'}"
       >
-        All Tools ({toolsCatalog.length})
+        {t("All Tools (")}{toolsCatalog.length})
       </button>
       <button
         type="button"
@@ -621,7 +621,7 @@
           ? 'bg-surface text-brand-500 shadow-sm'
           : 'text-text-muted hover:text-text-main'}"
       >
-        IDE & Editors
+        {t("IDE & Editors")}
       </button>
     </div>
 
@@ -691,7 +691,7 @@
                   {tool.name}
                 </h3>
                 <span class="text-[10px] font-mono text-text-subtle capitalize">
-                  {tool.category} tool
+                  {tool.category} {t("tool")}
                 </span>
               </div>
             </div>
@@ -903,7 +903,7 @@
       <div class="flex items-center justify-between pt-3 border-t border-border">
         <div class="flex items-center gap-1.5 text-xs text-text-subtle font-mono">
           <Key class="w-3.5 h-3.5 text-brand-500" />
-          <span>Active Token: {activeTokenLabel}</span>
+          <span>{t("Active Token:")} {activeTokenLabel}</span>
         </div>
 
         <button
