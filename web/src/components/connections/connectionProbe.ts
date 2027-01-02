@@ -21,6 +21,37 @@ export interface ProbeStatus {
 export interface ProbeResponse {
   valid?: boolean
   error?: unknown
+  note?: string
+  probeKind?: string
+  chatTested?: boolean
+  servingProvider?: string
+  probeModel?: string
+  probeHost?: string
+}
+
+/**
+ * Providers whose Test Connection can opt into a real chat probe. Both
+ * ride the Cloud Code lane whose auth probe stayed green while chat
+ * 429'd (2026-12-31); every other provider keeps the auth-only test.
+ */
+export function supportsChatProbe(providerId: string): boolean {
+  return providerId === 'antigravity' || providerId === 'gemini-cli'
+}
+
+/**
+ * One-line verdict for a chat probe, naming who served it so a flash-tier
+ * pass is never read as proof for every model on the connection.
+ */
+export function chatProbeLabel(res: ProbeResponse | null | undefined): string {
+  // An auth failure never reaches the chat lane; naming it "Chat not
+  // tested" would hide the actual verdict behind a neutral label.
+  if (res && res.valid === false && !res.chatTested) {
+    return `Auth failed — ${formatApiError(res.error, 'Test failed')} (chat not tested)`
+  }
+  if (!res?.chatTested) return res?.note ?? 'Chat not tested'
+  const who = [res.servingProvider, res.probeModel, res.probeHost].filter(Boolean).join(' · ')
+  if (res.valid) return `Chat OK — ${who} (1-token probe; other models not tested)`
+  return `Chat failed — ${who}: ${formatApiError(res.error, 'Test failed')}`
 }
 
 /**
