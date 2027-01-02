@@ -20,6 +20,13 @@ import "strings"
 // existing usage buckets do not split.
 func MaskAPIKey(key string) string {
 	trimmed := strings.TrimSpace(key)
+	// Idempotent: a value already in mask shape (the stored display mask of a
+	// hash-only key row, re-masked by ledger readers) passes through. Without
+	// this the 15-rune mask of a real key falls into the short-key branch and
+	// re-masks to a different spelling, so usage rows stop matching their key.
+	if isMaskedAPIKey(trimmed) {
+		return trimmed
+	}
 	switch n := RuneCount(trimmed); {
 	case n <= 12:
 		return "***"
@@ -28,4 +35,24 @@ func MaskAPIKey(key string) string {
 	default:
 		return RunePrefix(trimmed, 8) + "***" + RuneSuffix(trimmed, 4)
 	}
+}
+
+// isMaskedAPIKey reports whether s is exactly a shape MaskAPIKey produces:
+// "***", a 4+2 short-key mask, or the historical 8+4 mask, with no other
+// asterisks. A real key cannot collide: minted keys carry no asterisks.
+func isMaskedAPIKey(s string) bool {
+	if s == "***" {
+		return true
+	}
+	head, tail, ok := strings.Cut(s, "***")
+	if !ok || strings.Contains(tail, "*") || strings.Contains(head, "*") {
+		return false
+	}
+	switch RuneCount(head) {
+	case 4:
+		return RuneCount(tail) == 2
+	case 8:
+		return RuneCount(tail) == 4
+	}
+	return false
 }

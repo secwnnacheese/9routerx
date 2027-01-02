@@ -24,6 +24,15 @@ func TestMaskAPIKeyNeverRevealsWholeKey(t *testing.T) {
 	if got, want := MaskAPIKey(long), "sk-01234***cdef"; got != want {
 		t.Errorf("MaskAPIKey(long) = %q, want historical %q", got, want)
 	}
+	// Idempotent: re-masking a mask returns it unchanged, at every shape.
+	// Ledger readers pass the stored display mask of hash-only rows back
+	// through MaskAPIKey; a different spelling would orphan their usage.
+	for _, key := range []string{"a", short, long} {
+		masked := MaskAPIKey(key)
+		if again := MaskAPIKey(masked); again != masked {
+			t.Errorf("MaskAPIKey(MaskAPIKey(%q)) = %q, want %q", key, again, masked)
+		}
+	}
 	// No length may reveal every character between head and tail.
 	for n := 1; n <= 40; n++ {
 		key := strings.Repeat("x", n-1) + "y"
