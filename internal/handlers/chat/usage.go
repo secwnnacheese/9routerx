@@ -99,14 +99,19 @@ func (h *ChatHandler) LogFailure(
 	// error-status ledger row (tokens kept, cost 0, no client attribution) so
 	// it is visible in usage history without charging the client's budget —
 	// the client pays for the attempt that answered.
-	if usage.PromptTokens+usage.CompletionTokens > 0 {
+	if usage.PromptTokens+usage.CompletionTokens+usage.ReasoningTokens() > 0 {
 		failRepo := h.Repo
 		failProvider, failModel := info.Provider, info.Model
 		failConn, failKey, failEndpoint := info.ConnectionID, maskAPIKey(info.APIKey), info.Endpoint
-		failPrompt, failCompletion := usage.PromptTokens, usage.CompletionTokens
+		failPrompt := usage.PromptTokens
+		failReasoning := usage.ReasoningTokens()
+		// Same contract as the success ledger: the column is
+		// reasoning-inclusive for aggregate readers, the JSON keeps the
+		// pricing split.
+		failCompletion := usage.CompletionTokens + failReasoning
 		failTotal := failPrompt + failCompletion
 		failTokensJSON := fmt.Sprintf(`{"prompt_tokens":%d,"completion_tokens":%d,"total_tokens":%d,"cached_tokens":%d,"cache_creation_input_tokens":%d,"reasoning_tokens":%d}`,
-			failPrompt, failCompletion, failTotal, usage.GetCachedTokens(), usage.CacheCreationInputTokens, usage.ReasoningTokens())
+			failPrompt, usage.CompletionTokens, failTotal, usage.GetCachedTokens(), usage.CacheCreationInputTokens, failReasoning)
 		enqueueCriticalUsageWrite(func() {
 			if err := failRepo.InsertUsageHistory(failProvider, failModel, failConn, failKey, failEndpoint,
 				failPrompt, failCompletion, 0, "error", failTotal, "{}", failTokensJSON, "", "", ""); err != nil {

@@ -64,6 +64,7 @@ func ForwardOpenCodeServer(w http.ResponseWriter, req *Request) error {
 }
 
 type opencodeServerStreamState struct {
+	ctx           context.Context
 	req           *Request
 	writer        *proxy.HeartbeatWriter
 	responses     *opencodeServerResponses
@@ -80,7 +81,7 @@ func opencodeServerStream(ctx context.Context, w http.ResponseWriter, req *Reque
 	}
 	defer sub.close()
 	state := &opencodeServerStreamState{
-		req: req, writer: proxy.NewHeartbeatWriter(ctx, w, 0), id: "ocs-" + sessionID, model: model,
+		ctx: ctx, req: req, writer: proxy.NewHeartbeatWriter(ctx, w, 0), id: "ocs-" + sessionID, model: model,
 	}
 	defer func() { _ = state.writer.Close() }()
 	proxy.WriteSSEHeaders(state.writer)
@@ -133,20 +134,11 @@ func (s *opencodeServerStreamState) usage(tokens opencodeServerTokenCounts) erro
 	if u == nil {
 		return nil
 	}
+	if internal := tokens.internalUsage(); internal != nil {
+		translator.SetUsage(s.ctx, internal)
+	}
 	chunk := translator.OpenAIChunk{ID: s.id, Model: s.model, Choices: []translator.OpenAIChoice{}, Usage: u}
-	if s.responses == nil {
-		return s.feed(&chunk)
-	}
-	events := s.responses.feed(&chunk)
-	// The Responses wire carries the reasoning-inclusive count, but the
-	// internal record must keep the pricing split for logUsage.
-	s.responses.state.RawUsage = tokens.internalUsage()
-	for _, event := range events {
-		if err := s.write([]byte(translator.FormatResponsesSSE(event))); err != nil {
-			return err
-		}
-	}
-	return nil
+	return s.feed(&chunk)
 }
 
 func (s *opencodeServerStreamState) emit(payload []byte) error {

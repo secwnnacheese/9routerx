@@ -216,7 +216,7 @@ func TestOpenCodeServerUsageSplit(t *testing.T) {
 }
 
 func TestOpenCodeServerResponsesKeepsInternalUsage(t *testing.T) {
-	ctx := translator.WithResponsesBridge(translator.WithUsageCapture(context.Background()))
+	ctx := translator.WithClientFormat(translator.WithResponsesBridge(translator.WithUsageCapture(context.Background())), translator.ClientFormatResponses)
 	result := opencodeServerMessageResponse{Info: opencodeServerMessageInfo{ID: "msg", Tokens: opencodeServerTokenCounts{Input: 12, Output: 7, Reasoning: 3}}}
 	result.Info.Tokens.Cache.Read = 4
 	rec := httptest.NewRecorder()
@@ -224,9 +224,31 @@ func TestOpenCodeServerResponsesKeepsInternalUsage(t *testing.T) {
 	if err := opencodeServerAnswer(ctx, rec, &Request{Ctx: ctx}, result, "big-pickle"); err != nil {
 		t.Fatalf("answer: %v", err)
 	}
+	if body := rec.Body.String(); !strings.Contains(body, `"object":"response"`) || !strings.Contains(body, `"output_tokens":10`) {
+		t.Fatalf("Responses conversion did not run: %s", body)
+	}
 	usage := translator.GetAndClearUsage(ctx)
 	if usage == nil || usage.CompletionTokens != 7 || usage.ReasoningTokens() != 3 {
 		t.Fatalf("recorded usage = %+v, want completion 7 + reasoning 3", usage)
+	}
+}
+
+func TestOpenCodeServerStreamUsageCaptured(t *testing.T) {
+	for name, format := range map[string]translator.ClientFormat{"chat": translator.ClientFormatChat, "responses": translator.ClientFormatResponses} {
+		t.Run(name, func(t *testing.T) {
+			ctx := translator.WithClientFormat(translator.WithUsageCapture(context.Background()), format)
+			state := &opencodeServerStreamState{ctx: ctx, writer: proxy.NewHeartbeatWriter(ctx, httptest.NewRecorder(), 0), id: "ocs-test", model: "big-pickle"}
+			if format == translator.ClientFormatResponses {
+				state.responses = &opencodeServerResponses{state: translator.InitResponsesState("big-pickle", true)}
+			}
+			if err := state.usage(opencodeServerTokenCounts{Input: 12, Output: 7, Reasoning: 3}); err != nil {
+				t.Fatalf("usage: %v", err)
+			}
+			usage := translator.GetAndClearUsage(ctx)
+			if usage == nil || usage.CompletionTokens != 7 || usage.ReasoningTokens() != 3 {
+				t.Fatalf("recorded usage = %+v, want completion 7 + reasoning 3", usage)
+			}
+		})
 	}
 }
 
