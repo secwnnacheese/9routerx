@@ -165,6 +165,7 @@ func TestLogUsageTotalIncludesReasoning(t *testing.T) {
 	tests := []struct {
 		name           string
 		usage          translator.OpenAIUsage
+		chatPayload    string
 		respContent    string
 		wantCompletion int
 		wantTotal      int
@@ -178,6 +179,12 @@ func TestLogUsageTotalIncludesReasoning(t *testing.T) {
 			},
 			wantCompletion: 55,
 			wantTotal:      220,
+		},
+		{
+			name:           "chat-shaped payload is normalized once",
+			chatPayload:    `{"usage":{"prompt_tokens":100,"completion_tokens":100,"completion_tokens_details":{"reasoning_tokens":40}}}`,
+			wantCompletion: 60,
+			wantTotal:      200,
 		},
 		{
 			name: "all reasoning keeps zero completion",
@@ -197,6 +204,13 @@ func TestLogUsageTotalIncludesReasoning(t *testing.T) {
 			defer cleanup()
 			h := NewChatHandler(db.NewRepo(database))
 			usage := tt.usage
+			if tt.chatPayload != "" {
+				parsed := translator.ParseResponseUsage([]byte(tt.chatPayload))
+				if parsed == nil {
+					t.Fatalf("ParseResponseUsage(%s) = nil", tt.chatPayload)
+				}
+				usage = *parsed
+			}
 			var metrics *streamMetrics
 			if tt.respContent != "" {
 				metrics = &streamMetrics{}

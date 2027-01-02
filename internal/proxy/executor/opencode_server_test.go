@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/yanstd888/9routerx/internal/proxy"
+	"github.com/yanstd888/9routerx/internal/translator"
 )
 
 func opencodeServerStatus(t *testing.T, err error) int {
@@ -193,10 +194,39 @@ func TestOpenCodeServerBlockingMessage(t *testing.T) {
 		t.Fatalf("message = %+v", message)
 	}
 	usage, _ := answer["usage"].(map[string]any)
-	// completion_tokens excludes the 3 reasoning tokens, which ride in
-	// completion_tokens_details; totals add them back once.
-	if usage["prompt_tokens"] != float64(16) || usage["completion_tokens"] != float64(7) {
+	// The Chat wire keeps completion_tokens reasoning-inclusive; the split
+	// lives in completion_tokens_details for internal accounting.
+	if usage["prompt_tokens"] != float64(16) || usage["completion_tokens"] != float64(10) {
 		t.Fatalf("usage = %+v", usage)
+	}
+}
+
+func TestOpenCodeServerUsageSplit(t *testing.T) {
+	tokens := opencodeServerTokenCounts{Input: 12, Output: 7, Reasoning: 3}
+	tokens.Cache.Read = 4
+
+	internal := tokens.internalUsage()
+	if internal == nil || internal.PromptTokens != 16 || internal.CompletionTokens != 7 || internal.ReasoningTokens() != 3 {
+		t.Fatalf("internal usage = %+v", internal)
+	}
+	wire := tokens.chatUsage()
+	if wire == nil || wire.PromptTokens != 16 || wire.CompletionTokens != 10 || wire.ReasoningTokens() != 3 {
+		t.Fatalf("wire usage = %+v", wire)
+	}
+}
+
+func TestOpenCodeServerResponsesKeepsInternalUsage(t *testing.T) {
+	ctx := translator.WithResponsesBridge(translator.WithUsageCapture(context.Background()))
+	result := opencodeServerMessageResponse{Info: opencodeServerMessageInfo{ID: "msg", Tokens: opencodeServerTokenCounts{Input: 12, Output: 7, Reasoning: 3}}}
+	result.Info.Tokens.Cache.Read = 4
+	rec := httptest.NewRecorder()
+
+	if err := opencodeServerAnswer(ctx, rec, &Request{Ctx: ctx}, result, "big-pickle"); err != nil {
+		t.Fatalf("answer: %v", err)
+	}
+	usage := translator.GetAndClearUsage(ctx)
+	if usage == nil || usage.CompletionTokens != 7 || usage.ReasoningTokens() != 3 {
+		t.Fatalf("recorded usage = %+v, want completion 7 + reasoning 3", usage)
 	}
 }
 

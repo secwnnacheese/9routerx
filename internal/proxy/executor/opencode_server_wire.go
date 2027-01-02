@@ -65,21 +65,29 @@ type opencodeServerTokenCounts struct {
 	} `json:"cache"`
 }
 
-func (t opencodeServerTokenCounts) usage() *translator.OpenAIUsage {
+func (t opencodeServerTokenCounts) chatUsage() *translator.OpenAIUsage {
 	if t.Input == 0 && t.Output == 0 && t.Reasoning == 0 && t.Cache.Read == 0 && t.Cache.Write == 0 {
 		return nil
 	}
 	return &translator.OpenAIUsage{
 		PromptTokens: t.Input + t.Cache.Read,
-		// Completion excludes reasoning: logUsage adds ReasoningTokens
-		// back into the total and pricing charges it separately.
-		CompletionTokens:         t.Output,
+		// Chat wire counts are reasoning-inclusive; the internal record below
+		// splits them so pricing charges reasoning once, at its own rate.
+		CompletionTokens:         t.Output + t.Reasoning,
 		CachedTokens:             t.Cache.Read,
 		CacheCreationInputTokens: t.Cache.Write,
 		PromptTokensDetails:      &translator.PromptTokensDetails{CachedTokens: t.Cache.Read},
 		CompletionTokensDetails:  &translator.CompletionTokensDetails{ReasoningTokens: t.Reasoning},
 		PromptCacheIncluded:      true,
 	}
+}
+
+func (t opencodeServerTokenCounts) internalUsage() *translator.OpenAIUsage {
+	u := t.chatUsage()
+	if u != nil {
+		u.CompletionTokens = t.Output
+	}
+	return u
 }
 
 func opencodeServerInputFrom(ctx context.Context, req *Request) (opencodeServerInput, context.Context, error) {

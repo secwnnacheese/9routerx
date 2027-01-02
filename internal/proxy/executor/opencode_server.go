@@ -129,12 +129,24 @@ func (s *opencodeServerStreamState) chunk(delta translator.OpenAIDelta, usage *t
 }
 
 func (s *opencodeServerStreamState) usage(tokens opencodeServerTokenCounts) error {
-	u := tokens.usage()
+	u := tokens.chatUsage()
 	if u == nil {
 		return nil
 	}
 	chunk := translator.OpenAIChunk{ID: s.id, Model: s.model, Choices: []translator.OpenAIChoice{}, Usage: u}
-	return s.feed(&chunk)
+	if s.responses == nil {
+		return s.feed(&chunk)
+	}
+	events := s.responses.feed(&chunk)
+	// The Responses wire carries the reasoning-inclusive count, but the
+	// internal record must keep the pricing split for logUsage.
+	s.responses.state.RawUsage = tokens.internalUsage()
+	for _, event := range events {
+		if err := s.write([]byte(translator.FormatResponsesSSE(event))); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *opencodeServerStreamState) emit(payload []byte) error {
