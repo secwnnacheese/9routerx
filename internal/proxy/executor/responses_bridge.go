@@ -180,8 +180,8 @@ func (b *ResponsesBridge) OpenAIUsage() *translator.OpenAIUsage {
 		return nil
 	}
 	usage := *b.state.RawUsage
-	if reasoning := usage.ReasoningTokens(); reasoning > 0 && usage.CompletionTokens >= reasoning {
-		usage.CompletionTokens -= reasoning
+	if usage.CompletionIncludesReasoning() {
+		usage.CompletionTokens = max(usage.CompletionTokens-usage.ReasoningTokens(), 0)
 	}
 	return &usage
 }

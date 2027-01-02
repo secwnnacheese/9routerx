@@ -237,7 +237,9 @@ func TestOpenCodeServerStreamUsageCaptured(t *testing.T) {
 	for name, format := range map[string]translator.ClientFormat{"chat": translator.ClientFormatChat, "responses": translator.ClientFormatResponses} {
 		t.Run(name, func(t *testing.T) {
 			ctx := translator.WithClientFormat(translator.WithUsageCapture(context.Background()), format)
-			state := &opencodeServerStreamState{ctx: ctx, writer: proxy.NewHeartbeatWriter(ctx, httptest.NewRecorder(), 0), id: "ocs-test", model: "big-pickle"}
+			writer := proxy.NewHeartbeatWriter(ctx, httptest.NewRecorder(), 0)
+			defer writer.Close()
+			state := &opencodeServerStreamState{ctx: ctx, writer: writer, id: "ocs-test", model: "big-pickle"}
 			if format == translator.ClientFormatResponses {
 				state.responses = &opencodeServerResponses{state: translator.InitResponsesState("big-pickle", true)}
 			}

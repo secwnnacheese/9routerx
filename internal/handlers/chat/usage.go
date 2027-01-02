@@ -258,7 +258,7 @@ func (h *ChatHandler) LogFailure(
 		Model:            info.Model,
 		Provider:         info.Provider,
 		PromptTokens:     usage.PromptTokens,
-		CompletionTokens: usage.CompletionTokens,
+		CompletionTokens: usage.CompletionTokens + usage.ReasoningTokens(),
 		CachedTokens:     usage.GetCachedTokens(),
 		Status:           status,
 		RequestedModel:   info.RequestedModel,
@@ -547,7 +547,7 @@ func (h *ChatHandler) logUsage(ctx context.Context, info *UsageLogInfo, usage *t
 	observ.RecordUsage(
 		info.Provider, info.Model, info.Endpoint, http.StatusOK,
 		time.Duration(latencyMs)*time.Millisecond,
-		usage.PromptTokens, usage.CompletionTokens,
+		usage.PromptTokens, usage.CompletionTokens+usage.ReasoningTokens(),
 		cost*1_000_000, ttftMs,
 	)
 
@@ -674,7 +674,7 @@ func (h *ChatHandler) logUsage(ctx context.Context, info *UsageLogInfo, usage *t
 		ComboName:        info.ComboName,
 		LatencyMs:        latencyMs,
 		PromptTokens:     usage.PromptTokens,
-		CompletionTokens: usage.CompletionTokens,
+		CompletionTokens: usage.CompletionTokens + usage.ReasoningTokens(),
 		CachedTokens:     cachedTokens,
 		Status:           "ok",
 		LoopWarning:      loopWarning,

@@ -505,3 +505,14 @@ func TestResolveTokensCountsPrefersLedgerColumns(t *testing.T) {
 		t.Fatalf("ResolveTokensCounts() fallback = (%d, %d), want JSON (100, 60)", prompt, completion)
 	}
 }
+
+func TestParseResponseUsageKeepsXAIExclusiveCompletion(t *testing.T) {
+	body := []byte(`{"id":"x","choices":[{"index":0,"message":{"role":"assistant","content":"ok"}}],"usage":{"prompt_tokens":32,"completion_tokens":9,"total_tokens":135,"completion_tokens_details":{"reasoning_tokens":94}}}`)
+	usage := ParseResponseUsage(body)
+	if usage == nil {
+		t.Fatal("expected usage")
+	}
+	if usage.CompletionTokens != 9 || usage.ReasoningTokens() != 94 {
+		t.Fatalf("usage = prompt %d completion %d reasoning %d, want completion 9 and reasoning 94 preserved", usage.PromptTokens, usage.CompletionTokens, usage.ReasoningTokens())
+	}
+}

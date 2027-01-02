@@ -194,13 +194,15 @@ func ParseResponseUsage(body []byte) *OpenAIUsage {
 	}
 	usage.CachedTokens = CachedTokensFromJSON(raw.Usage)
 	usage.PromptCacheIncluded = true
-	// Chat Completions completion_tokens already includes the nested
-	// reasoning_tokens. The normalized contract everywhere downstream is
-	// completion excluding reasoning (pricing charges reasoning separately
-	// and logUsage adds it back into the total), so subtract it here or
-	// both would count reasoning twice.
-	if r := usage.ReasoningTokens(); r > 0 {
-		usage.CompletionTokens = max(usage.CompletionTokens-r, 0)
+	// OpenAI-style Chat Completions payloads already include the nested
+	// reasoning_tokens in completion_tokens. The normalized contract
+	// everywhere downstream is completion excluding reasoning (pricing charges
+	// reasoning separately and logUsage adds it back into the total), so
+	// subtract it here or both would count reasoning twice. Vendors that report
+	// completion excluding reasoning (xAI) are detected from total_tokens and
+	// left untouched.
+	if usage.CompletionIncludesReasoning() {
+		usage.CompletionTokens = max(usage.CompletionTokens-usage.ReasoningTokens(), 0)
 	}
 	return &usage
 }
